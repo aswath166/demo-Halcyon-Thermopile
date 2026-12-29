@@ -121,7 +121,7 @@
         return;
       }
       if (k === " " || k === "e") {
-        this.interact();
+        this.interactNearest();
         return;
       }
 
@@ -145,9 +145,12 @@
 
       this.moveTarget = { x: clamp(x, 30, this.state.width - 30), y: clamp(y, 30, this.state.height - 30) };
 
-      // Quick interact if clicking near the player
-      if (dist(this.state.player.x, this.state.player.y, x, y) < 58) {
-        this.interact();
+      // Quick interact if clicking directly on an object near the player
+      const clickedObj = this._findObjectAt(x, y);
+      if (clickedObj && dist(this.state.player.x, this.state.player.y, clickedObj.x, clickedObj.y) < 92) {
+        this._performInteract(clickedObj);
+      } else if (dist(this.state.player.x, this.state.player.y, x, y) < 58) {
+        this.interactNearest();
       }
     }
 
@@ -219,39 +222,108 @@
       }
     }
 
+    // Phase 8: Player Actions
+    _findObjectAt(x, y) {
+      if (!this.state) return null;
+      for (const em of this.state.embers) {
+        if (!em.collected && dist(x, y, em.x, em.y) <= 28) {
+          return { kind: "ember", ref: em, x: em.x, y: em.y };
+        }
+      }
+      for (const tp of this.state.thermopiles) {
+        if (dist(x, y, tp.hotNode.x, tp.hotNode.y) <= tp.hotNode.radius + 14) {
+          return { kind: "hot", ref: tp, node: tp.hotNode, x: tp.hotNode.x, y: tp.hotNode.y };
+        }
+        if (dist(x, y, tp.coldNode.x, tp.coldNode.y) <= tp.coldNode.radius + 14) {
+          return { kind: "cold", ref: tp, node: tp.coldNode, x: tp.coldNode.x, y: tp.coldNode.y };
+        }
+      }
+      return null;
+    }
+
+    _findNearestInteractable(maxDist = 66) {
+      if (!this.state) return null;
+      const p = this.state.player;
+      let best = null;
+      let bestD = maxDist;
+
+      for (const em of this.state.embers) {
+        if (em.collected) continue;
+        const d = dist(p.x, p.y, em.x, em.y);
+        if (d < bestD) {
+          bestD = d;
+          best = { kind: "ember", ref: em, x: em.x, y: em.y };
+        }
+      }
+
+      for (const tp of this.state.thermopiles) {
+        const dHot = dist(p.x, p.y, tp.hotNode.x, tp.hotNode.y) - tp.hotNode.radius * 0.5;
+        if (dHot < bestD) {
+          bestD = dHot;
+          best = { kind: "hot", ref: tp, node: tp.hotNode, x: tp.hotNode.x, y: tp.hotNode.y };
+        }
+        const dCold = dist(p.x, p.y, tp.coldNode.x, tp.coldNode.y) - tp.coldNode.radius * 0.5;
+        if (dCold < bestD) {
+          bestD = dCold;
+          best = { kind: "cold", ref: tp, node: tp.coldNode, x: tp.coldNode.x, y: tp.coldNode.y };
+        }
+      }
+
+      return best;
+    }
+
+    interactNearest() {
+      const target = this._findNearestInteractable(72);
+      if (target) {
+        return this._performInteract(target);
+      }
+      return false;
+    }
+
     interact() {
-      if (!this.state || this.state.ended) return;
+      return this.interactNearest();
+    }
+
+    _performInteract(target) {
+      if (!this.state || this.state.ended || !target) return false;
       const p = this.state.player;
       const sound = window.Halcyon && window.Halcyon.sound;
+      const isExpansion = this.state.phase === "expansion";
+      const isContraction = this.state.phase === "contraction";
 
-      // Harvest nearby ember
-      for (const em of this.state.embers) {
-        if (!em.collected && dist(p.x, p.y, em.x, em.y) < 48) {
-          em.collected = true;
-          p.carryingEmber = true;
-          p.rigHeat = Math.min(100, p.rigHeat + 20);
-          if (sound) sound.playHarvest();
-          return;
-        }
+      if (target.kind === "ember") {
+        const em = target.ref;
+        if (em.collected) return false;
+        em.collected = true;
+        p.carryingEmber = true;
+        p.rigHeat = clamp(p.rigHeat + 24, 0, 100);
+        if (sound) sound.playHarvest();
+        return true;
       }
 
-      // Charge nearby thermopile hot/cold node
-      for (const tp of this.state.thermopiles) {
-        if (dist(p.x, p.y, tp.hotNode.x, tp.hotNode.y) < tp.hotNode.radius + 32) {
-          tp.hotCharged = Math.min(100, tp.hotCharged + 50);
-          p.rigHeat = Math.min(100, p.rigHeat + 10);
-          if (sound) sound.playChargeHot();
-          this._checkThermopileSurge(tp);
-          return;
-        }
-        if (dist(p.x, p.y, tp.coldNode.x, tp.coldNode.y) < tp.coldNode.radius + 32) {
-          tp.coldCharged = Math.min(100, tp.coldCharged + 50);
-          p.rigHeat = Math.max(0, p.rigHeat - 10);
-          if (sound) sound.playChillCold();
-          this._checkThermopileSurge(tp);
-          return;
-        }
+      if (target.kind === "hot") {
+        const tp = target.ref;
+        if (p.rigHeat <= 0) return false;
+        const spend = Math.min(20, p.rigHeat);
+        const multiplier = isExpansion ? 1.35 : 1.0;
+        p.rigHeat = clamp(p.rigHeat - spend, 0, 100);
+        tp.hotCharged = clamp(tp.hotCharged + 40 * multiplier, 0, 100);
+        if (sound) sound.playChargeHot();
+        this._checkThermopileSurge(tp);
+        return true;
       }
+
+      if (target.kind === "cold") {
+        const tp = target.ref;
+        const chillMultiplier = isContraction ? 1.35 : 1.0;
+        tp.coldCharged = clamp(tp.coldCharged + 40 * chillMultiplier, 0, 100);
+        p.rigHeat = clamp(p.rigHeat - 10 * chillMultiplier, 0, 100);
+        if (sound) sound.playChillCold();
+        this._checkThermopileSurge(tp);
+        return true;
+      }
+
+      return false;
     }
 
     _checkThermopileSurge(tp) {
