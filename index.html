@@ -304,6 +304,7 @@
     </div>
   </div>
 
+  <script src="src/audio.js"></script>
   <script>
     const LEVELS = [
       {
@@ -449,19 +450,10 @@
 
     function playChime(freq = 520) {
       if (!state.audio) return;
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, ctx.currentTime);
-        gain.gain.setValueAtTime(0.05, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.15);
-      } catch {}
+      if (window.Halcyon && window.Halcyon.sound) {
+        window.Halcyon.sound.setMuted(false);
+        window.Halcyon.sound.playTone({ freq, duration: 0.14, type: "sine", volume: 0.05 });
+      }
     }
 
     function diffClass(key) {
@@ -505,6 +497,9 @@
     }
 
     function updateProgressUI() {
+      if (window.Halcyon && window.Halcyon.sound) {
+        window.Halcyon.sound.setMuted(!state.audio);
+      }
       document.getElementById("progress-pill").textContent = `${state.cleared.length} / ${LEVELS.length} Cleared`;
       document.getElementById("audio-label").textContent = state.audio ? "SFX: On" : "SFX: Off";
       document.getElementById("audio-toggle").classList.toggle("off", !state.audio);
@@ -821,7 +816,10 @@
       }
 
       resultModal.classList.add("open");
-      playChime(isWin ? 780 : 280);
+      if (window.Halcyon && window.Halcyon.sound) {
+        if (isWin) window.Halcyon.sound.playWin();
+        else window.Halcyon.sound.playLose();
+      }
       setTimeout(() => {
         (isWin && gameSession.level.id < LEVELS.length
           ? nextBtn
