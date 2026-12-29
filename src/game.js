@@ -77,6 +77,12 @@
 
       this.keys = new Set();
       this.moveTarget = null;
+      this.pendingTarget = null;
+      this.particles = [];
+      this.bolts = [];
+      this.floatingTexts = [];
+      this.ripples = [];
+      this.lastPrompt = "";
 
       this._onKeyDown = this._handleKeyDown.bind(this);
       this._onKeyUp = this._handleKeyUp.bind(this);
@@ -144,13 +150,18 @@
       const y = (e.clientY - rect.top) * scaleY;
 
       this.moveTarget = { x: clamp(x, 30, this.state.width - 30), y: clamp(y, 30, this.state.height - 30) };
+      this._spawnRipple(x, y, this.state.phase === "expansion" ? "#f59e0b" : "#38bdf8");
 
-      // Quick interact if clicking directly on an object near the player
+      // Quick interact if clicking directly on an object
       const clickedObj = this._findObjectAt(x, y);
-      if (clickedObj && dist(this.state.player.x, this.state.player.y, clickedObj.x, clickedObj.y) < 92) {
-        this._performInteract(clickedObj);
-      } else if (dist(this.state.player.x, this.state.player.y, x, y) < 58) {
-        this.interactNearest();
+      if (clickedObj) {
+        this.pendingTarget = clickedObj;
+        this._resolvePendingTarget();
+      } else {
+        this.pendingTarget = null;
+        if (dist(this.state.player.x, this.state.player.y, x, y) < 58) {
+          this.interactNearest();
+        }
       }
     }
 
@@ -194,6 +205,12 @@
 
       this.keys.clear();
       this.moveTarget = null;
+      this.pendingTarget = null;
+      this.particles = [];
+      this.bolts = [];
+      this.floatingTexts = [];
+      this.ripples = [];
+      this.lastPrompt = "";
       this.lastTs = 0;
 
       if (this.canvas) {
@@ -297,6 +314,8 @@
         em.collected = true;
         p.carryingEmber = true;
         p.rigHeat = clamp(p.rigHeat + 24, 0, 100);
+        this._spawnParticles(em.x, em.y, "#ff7a3d", 14);
+        this._spawnFloatingText(em.x, em.y - 18, "+24 HEAT", "#fde68a");
         if (sound) sound.playHarvest();
         return true;
       }
@@ -308,6 +327,13 @@
         const multiplier = isExpansion ? 1.35 : 1.0;
         p.rigHeat = clamp(p.rigHeat - spend, 0, 100);
         tp.hotCharged = clamp(tp.hotCharged + 40 * multiplier, 0, 100);
+        this._spawnParticles(target.x, target.y, "#ff7a3d", 12);
+        this._spawnFloatingText(
+          target.x,
+          target.y - 24,
+          isExpansion ? "1.35x HOT!" : "HOT +",
+          "#fdba74"
+        );
         if (sound) sound.playChargeHot();
         this._checkThermopileSurge(tp);
         return true;
@@ -318,6 +344,13 @@
         const chillMultiplier = isContraction ? 1.35 : 1.0;
         tp.coldCharged = clamp(tp.coldCharged + 40 * chillMultiplier, 0, 100);
         p.rigHeat = clamp(p.rigHeat - 10 * chillMultiplier, 0, 100);
+        this._spawnParticles(target.x, target.y, "#38bdf8", 12);
+        this._spawnFloatingText(
+          target.x,
+          target.y - 24,
+          isContraction ? "1.35x CHILL!" : "CHILL +",
+          "#7dd3fc"
+        );
         if (sound) sound.playChillCold();
         this._checkThermopileSurge(tp);
         return true;
@@ -336,12 +369,138 @@
         const nextDoor = this.state.doors.find((d) => !d.open);
         if (nextDoor) {
           nextDoor.powered += 1;
+          const midX = (tp.hotNode.x + tp.coldNode.x) * 0.5;
+          const midY = (tp.hotNode.y + tp.coldNode.y) * 0.5;
+          this._spawnBolt(midX, midY, nextDoor.x + nextDoor.w / 2, nextDoor.y + nextDoor.h / 2, "#f59e0b");
+          this._spawnFloatingText(midX, midY - 12, "SURGE!", "#fde68a");
+          this._spawnParticles(nextDoor.x + nextDoor.w / 2, nextDoor.y + nextDoor.h / 2, "#f59e0b", 16);
+
           if (nextDoor.powered >= nextDoor.surgesRequired) {
             nextDoor.open = true;
+            this._spawnFloatingText(nextDoor.x + nextDoor.w / 2, nextDoor.y - 10, "DOOR OPEN!", "#5eead4");
             if (sound) sound.playDoorOpen();
           }
         }
       }
+    }
+
+    // Phase 10: Effects, Pending Target, Prompt & HUD Sync
+    _resolvePendingTarget() {
+      if (!this.pendingTarget || !this.state || this.state.ended) return false;
+      const p = this.state.player;
+      const t = this.pendingTarget;
+      const range = t.node ? t.node.radius + 42 : 52;
+      if (dist(p.x, p.y, t.x, t.y) <= range) {
+        this.pendingTarget = null;
+        this.moveTarget = null;
+        return this._performInteract(t);
+      }
+      return false;
+    }
+
+    _updatePrompt() {
+      if (!this.state || this.state.ended) return;
+      const nearest = this._findNearestInteractable(78);
+      let prompt = this.levelDef ? this.levelDef.hint : "";
+      if (nearest) {
+        if (nearest.kind === "ember") {
+          prompt = "Press E / Space (or click) to harvest heat from Ember (+24).";
+        } else if (nearest.kind === "hot") {
+          prompt = this.state.phase === "expansion"
+            ? "Press E / Space to charge HOT node (1.35× Expansion bonus!)."
+            : "Press E / Space to charge HOT node.";
+        } else if (nearest.kind === "cold") {
+          prompt = this.state.phase === "contraction"
+            ? "Press E / Space to chill COLD node (1.35× Contraction bonus!)."
+            : "Press E / Space to chill COLD node.";
+        }
+      }
+      if (prompt !== this.lastPrompt) {
+        this.lastPrompt = prompt;
+        this.callbacks.onHint(prompt);
+      }
+    }
+
+    _endGame(outcome) {
+      if (!this.state || this.state.ended) return;
+      this.state.ended = true;
+      const p = this.state.player;
+      const sound = window.Halcyon && window.Halcyon.sound;
+      if (outcome === "win") {
+        this._spawnParticles(p.x, p.y, "#2dd4bf", 28);
+        if (sound) sound.playWin();
+        this._syncHud();
+        this.callbacks.onWin(this._hudSnapshot());
+      } else {
+        this._spawnParticles(p.x, p.y, "#fb7185", 24);
+        if (sound) sound.playLose();
+        this._syncHud();
+        this.callbacks.onLose(this._hudSnapshot());
+      }
+    }
+
+    _syncHud() {
+      this.callbacks.onHudUpdate(this._hudSnapshot());
+    }
+
+    _spawnParticles(x, y, color = "#38bdf8", count = 12) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 45 + Math.random() * 145;
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: 2 + Math.random() * 3,
+          color,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8
+        });
+      }
+    }
+
+    _spawnBolt(x1, y1, x2, y2, color = "#f59e0b") {
+      const pts = [];
+      const segs = 8;
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const jx = i === 0 || i === segs ? 0 : (Math.random() - 0.5) * 26;
+        const jy = i === 0 || i === segs ? 0 : (Math.random() - 0.5) * 26;
+        pts.push({ x: x1 + (x2 - x1) * t + jx, y: y1 + (y2 - y1) * t + jy });
+      }
+      this.bolts.push({ pts, color, life: 0.36, maxLife: 0.36 });
+    }
+
+    _spawnFloatingText(x, y, text, color = "#fde68a") {
+      this.floatingTexts.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
+    }
+
+    _spawnRipple(x, y, color = "#38bdf8") {
+      this.ripples.push({ x, y, r: 6, maxR: 38, color, life: 0.42, maxLife: 0.42 });
+    }
+
+    _updateEffects(dt) {
+      this.particles = this.particles.filter((pt) => {
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= 0.95;
+        pt.vy *= 0.95;
+        pt.life -= dt;
+        return pt.life > 0;
+      });
+      this.bolts = this.bolts.filter((b) => (b.life -= dt) > 0);
+      this.floatingTexts = this.floatingTexts.filter((ft) => {
+        ft.y -= 34 * dt;
+        ft.life -= dt;
+        return ft.life > 0;
+      });
+      this.ripples = this.ripples.filter((rp) => {
+        rp.life -= dt;
+        const prog = 1 - rp.life / rp.maxLife;
+        rp.r = 6 + (rp.maxR - 6) * prog;
+        return rp.life > 0;
+      });
     }
 
     _loop(ts) {
@@ -472,19 +631,20 @@
 
       // 7. Check lose condition (rig heat depleted)
       if (p.rigHeat <= 0) {
-        s.ended = true;
-        this.callbacks.onLose(this._hudSnapshot());
+        this._endGame("lose");
         return;
       }
 
       // 8. Check win condition (reach exit)
       if (dist(p.x, p.y, s.exit.x, s.exit.y) < p.r + s.exit.radius) {
-        s.ended = true;
-        this.callbacks.onWin(this._hudSnapshot());
+        this._endGame("win");
         return;
       }
 
-      this.callbacks.onHudUpdate(this._hudSnapshot());
+      this._resolvePendingTarget();
+      this._updateEffects(dt);
+      this._updatePrompt();
+      this._syncHud();
     }
 
     _hudSnapshot() {
@@ -619,6 +779,52 @@
       ctx.strokeStyle = isExp ? "#f59e0b" : "#38bdf8";
       ctx.lineWidth = 3;
       ctx.stroke();
+
+      // Phase 10: Click ripples
+      for (const rp of this.ripples) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, rp.life / rp.maxLife);
+        ctx.strokeStyle = rp.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Phase 10: Lightning bolts
+      for (const b of this.bolts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, b.life / b.maxLife);
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        b.pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Phase 10: Particles
+      for (const pt of this.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Phase 10: Floating text
+      for (const ft of this.floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.fillStyle = ft.color;
+        ctx.font = "700 13px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
     }
   }
 
