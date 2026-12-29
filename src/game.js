@@ -356,11 +356,15 @@
       this.rafId = requestAnimationFrame(this._loop);
     }
 
+    update(dt) {
+      this._update(dt);
+    }
+
     _update(dt) {
       const s = this.state;
       if (!s || s.ended) return;
 
-      // Cycle timer & phase shift
+      // 1. Cycle timer & Expansion / Contraction phase shift
       const prevPhase = s.phase;
       s.cycleTime += dt;
       const norm = (s.cycleTime % s.phaseDuration) / s.phaseDuration;
@@ -371,7 +375,7 @@
         window.Halcyon.sound.playPhaseShift(s.phase === "expansion");
       }
 
-      // Moon-tide timer
+      // 2. Moon-tide countdown timer (e.g. Level 2 95s timer)
       s.timeLeft = Math.max(0, s.timeLeft - dt);
       if (s.timeLeft <= 0) {
         s.ended = true;
@@ -379,7 +383,30 @@
         return;
       }
 
-      // Player movement (WASD / Arrows / Click target)
+      // 3. Cool uncollected embers slowly over time (faster during Contraction)
+      const coolRate = s.phase === "contraction" ? 2.4 : 0.9;
+      for (const em of s.embers) {
+        if (!em.collected) {
+          em.heat = Math.max(0, (em.heat ?? 100) - coolRate * dt);
+        }
+      }
+
+      // 4. Create surge from temperature difference between Hot and Cold nodes
+      for (const tp of s.thermopiles) {
+        const delta = Math.abs(tp.hotCharged - tp.coldCharged);
+        if (tp.hotCharged >= 100 && tp.coldCharged >= 100) {
+          this._checkThermopileSurge(tp);
+        } else if (delta >= 95 && (tp.hotCharged >= 95 || tp.coldCharged >= 95)) {
+          // Strong temperature difference slowly bleeds energy into the opposite side
+          if (tp.hotCharged > tp.coldCharged) {
+            tp.coldCharged = Math.min(100, tp.coldCharged + 18 * dt);
+          } else {
+            tp.hotCharged = Math.min(100, tp.hotCharged + 18 * dt);
+          }
+        }
+      }
+
+      // 5. Player movement (WASD / Arrows / Click target)
       const p = s.player;
       let vx = 0;
       let vy = 0;
@@ -409,7 +436,7 @@
         if (!d.open) resolveCircleRect(p, d);
       }
 
-      // Update patrolling eddies
+      // 6. Move patrolling eddies (knockback + heat loss)
       if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
       for (const ed of s.eddies) {
         const target = ed.path[ed.targetIdx % ed.path.length];
@@ -422,16 +449,35 @@
           ed.y += ((target.y - ed.y) / d) * step;
         }
 
-        if (p.invuln <= 0 && dist(p.x, p.y, ed.x, ed.y) < p.r + ed.radius - 4) {
+        const hitDist = dist(p.x, p.y, ed.x, ed.y);
+        if (p.invuln <= 0 && hitDist < p.r + ed.radius - 4) {
           p.invuln = 0.85;
           p.rigHeat = Math.max(0, p.rigHeat - 14);
+
+          // Apply knockback away from eddy center
+          const nx = hitDist > 0.001 ? (p.x - ed.x) / hitDist : 1;
+          const ny = hitDist > 0.001 ? (p.y - ed.y) / hitDist : 0;
+          p.x = clamp(p.x + nx * 38, 36, s.width - 36);
+          p.y = clamp(p.y + ny * 38, 36, s.height - 36);
+          for (const w of s.walls) resolveCircleRect(p, w);
+          for (const dr of s.doors) {
+            if (!dr.open) resolveCircleRect(p, dr);
+          }
+
           if (window.Halcyon && window.Halcyon.sound) {
             window.Halcyon.sound.playEddyHit();
           }
         }
       }
 
-      // Check exit win condition
+      // 7. Check lose condition (rig heat depleted)
+      if (p.rigHeat <= 0) {
+        s.ended = true;
+        this.callbacks.onLose(this._hudSnapshot());
+        return;
+      }
+
+      // 8. Check win condition (reach exit)
       if (dist(p.x, p.y, s.exit.x, s.exit.y) < p.r + s.exit.radius) {
         s.ended = true;
         this.callbacks.onWin(this._hudSnapshot());

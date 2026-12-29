@@ -1192,10 +1192,72 @@ body.in-game .app-shell {
   gap: 10px;
 }
 
+/* Phase 9: Homepage Visual Tutorial */
+.tutorial-section {
+  margin-top: 30px;
+}
+
+.tutorial-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.tutorial-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.tutorial-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+}
+
+.tutorial-step {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--teal);
+}
+
+.tutorial-art {
+  height: 78px;
+  border-radius: 10px;
+  background: rgba(6, 16, 23, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.14);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.tutorial-card h4 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.tutorial-card p {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
 /* Responsive / Mobile Layout */
 @media (max-width: 900px) {
   .how-grid {
     grid-template-columns: 1fr;
+  }
+
+  .tutorial-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .levels-grid {
