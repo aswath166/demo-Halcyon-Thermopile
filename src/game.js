@@ -443,6 +443,10 @@
       this.callbacks.onHudUpdate(this._hudSnapshot());
     }
 
+    getSnapshot() {
+      return this.state ? this._hudSnapshot() : null;
+    }
+
     _spawnParticles(x, y, color = "#38bdf8", count = 12) {
       for (let i = 0; i < count; i++) {
         const ang = Math.random() * Math.PI * 2;
