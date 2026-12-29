@@ -14,3 +14,11 @@ A 2D cyber-ocean thermal logic puzzle game built with vanilla HTML, CSS, Canvas,
 - `R`: Restart current level
 - `M`: Mute / unmute audio
 - `Esc`: Return to Level Select
+
+## Project Structure
+- `index.html` — Homepage, Level Select, `#game-view` HUD, 16:10 canvas, and Win/Lose popup
+- `styles.css` — Dark ocean cyber theme (`#061017`, `#0c1c26`, cyan, teal, amber), responsive layout, focus outlines, and temperature bar
+- `src/audio.js` — Procedural Web Audio `SoundEngine` (`window.Halcyon.sound`)
+- `src/levels.js` — Playable 960×600 level definitions (`window.Halcyon.LEVEL_DATA`)
+- `src/game.js` — `ThermopileGame` loop, collision helpers, player actions, rules, VFX, and canvas renderer
+- `src/main.js` — Connects UI, `localStorage` persistence (cleared levels & best times), and `ThermopileGame`
