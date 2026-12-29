@@ -762,6 +762,297 @@
       font-family: 'JetBrains Mono', monospace;
     }
 
+    /* Phase 2: Full-Screen #game-view */
+    #game-view {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      flex-direction: column;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(14, 52, 74, 0.45), transparent 65%),
+        #040e15;
+    }
+
+    #game-view.active {
+      display: flex;
+    }
+
+    body.in-game {
+      overflow: hidden;
+    }
+
+    body.in-game .app-shell {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .game-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 10px 18px;
+      background: rgba(5, 15, 22, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .game-topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .game-lvl-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .game-lvl-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--amber);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .game-hud {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .hud-label {
+      color: var(--text-muted);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .hud-val {
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .phase-chip {
+      min-width: 210px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      padding: 5px 11px;
+    }
+
+    .phase-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .phase-name.expansion { color: #fdba74; }
+    .phase-name.contraction { color: #7dd3fc; }
+
+    .phase-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .phase-fill {
+      height: 100%;
+      width: 50%;
+      border-radius: 999px;
+      transition: width 0.12s linear;
+      background: linear-gradient(90deg, #f59e0b, #ff7a3d);
+    }
+
+    .phase-fill.contraction {
+      background: linear-gradient(90deg, #2dd4bf, #38bdf8);
+    }
+
+    .game-topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .game-stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+      background: #040d14;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .game-hintbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 9px 18px;
+      background: rgba(5, 15, 22, 0.92);
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .hint-text {
+      color: #c7dde7;
+    }
+
+    .hint-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .mini-dev-btn {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      padding: 4px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mini-dev-btn:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    /* Accessible Win / Lose Popup */
+    .result-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: none;
+      place-items: center;
+      padding: 20px;
+      background: rgba(3, 9, 14, 0.8);
+      backdrop-filter: blur(8px);
+    }
+
+    .result-backdrop.open {
+      display: grid;
+    }
+
+    .result-modal {
+      width: 100%;
+      max-width: 440px;
+      padding: 28px;
+      border-radius: var(--radius-lg);
+      background: var(--surface-strong);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow);
+      text-align: center;
+      animation: fadeUp 0.2s ease;
+    }
+
+    .result-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .result-badge.win {
+      background: rgba(45, 212, 191, 0.16);
+      color: #5eead4;
+      border: 1px solid rgba(45, 212, 191, 0.42);
+    }
+
+    .result-badge.lose {
+      background: rgba(251, 113, 133, 0.16);
+      color: #fda4af;
+      border: 1px solid rgba(251, 113, 133, 0.42);
+    }
+
+    .result-modal h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.75rem;
+      margin-bottom: 8px;
+    }
+
+    .result-modal p {
+      color: #bfd5df;
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+
+    .result-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .result-stat {
+      padding: 10px 8px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+    }
+
+    .result-stat .hud-label {
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .result-actions {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
     @media (max-width: 900px) {
       .how-grid { grid-template-columns: 1fr; }
       .levels-grid { grid-template-columns: 1fr; }
@@ -953,8 +1244,104 @@
     </main>
 
     <footer>
-      Halcyon Thermopile · Phase 1 (Home &amp; Level Select) · Gameplay Engine Incoming in Next Phases
+      Halcyon Thermopile · Phase 2 (#game-view Shell, HUD, Canvas &amp; Win/Lose Popup)
     </footer>
+  </div>
+
+  <!-- Phase 2: Full-Screen Game View -->
+  <section id="game-view" aria-label="Game View" aria-hidden="true">
+    <header class="game-topbar">
+      <div class="game-topbar-left">
+        <button class="icon-btn" type="button" id="game-back-btn" aria-label="Back to Level Select">
+          ← Levels
+        </button>
+        <div>
+          <div class="game-lvl-num" id="hud-lvl-num">Level 1</div>
+          <div class="game-lvl-title" id="hud-lvl-name">Sheltered Cove Tidepools</div>
+        </div>
+      </div>
+
+      <div class="game-hud" role="status" aria-live="polite">
+        <div class="hud-chip phase-chip">
+          <div class="phase-head">
+            <span class="phase-name expansion" id="hud-phase-label">Expansion</span>
+            <span id="hud-phase-pct">0%</span>
+          </div>
+          <div class="phase-track" role="progressbar" aria-label="Expansion and contraction cycle progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="hud-phase-bar-wrap">
+            <div class="phase-fill" id="hud-phase-fill"></div>
+          </div>
+        </div>
+
+        <div class="hud-chip" aria-label="Rig heat percentage">
+          <span class="hud-label">Rig Heat</span>
+          <span class="hud-val" id="hud-rig-heat">68%</span>
+        </div>
+
+        <div class="hud-chip" aria-label="Doors powered">
+          <span class="hud-label">Doors</span>
+          <span class="hud-val" id="hud-doors">0 / 0</span>
+        </div>
+
+        <div class="hud-chip" aria-label="Moon-tide timer">
+          <span class="hud-label">Moon-Tide</span>
+          <span class="hud-val" id="hud-timer">01:30</span>
+        </div>
+      </div>
+
+      <div class="game-topbar-actions">
+        <button class="icon-btn" type="button" id="game-restart-btn" title="Restart level (R)">
+          Restart (R)
+        </button>
+        <button class="icon-btn" type="button" id="game-mute-btn" title="Toggle mute (M)">
+          <span id="game-mute-label">Mute</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="game-stage">
+      <canvas id="game-canvas" aria-label="Halcyon Thermopile game canvas"></canvas>
+    </div>
+
+    <footer class="game-hintbar">
+      <div class="hint-text" id="game-hint-text">
+        Guide the cooling ember between thermal nodes before the moon-tide expires.
+      </div>
+      <div class="hint-actions">
+        <span><kbd>R</kbd> Restart</span>
+        <span><kbd>M</kbd> Mute</span>
+        <span><kbd>Esc</kbd> Levels</span>
+        <button class="mini-dev-btn" type="button" id="test-win-btn" title="Preview Win popup">Preview Win</button>
+        <button class="mini-dev-btn" type="button" id="test-lose-btn" title="Preview Lose popup">Preview Lose</button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- Accessible Win / Lose Popup -->
+  <div class="result-backdrop" id="result-modal" role="alertdialog" aria-modal="true" aria-labelledby="result-title" aria-describedby="result-desc">
+    <div class="result-modal">
+      <div class="result-badge win" id="result-badge">Basin Balanced</div>
+      <h2 id="result-title">Level Complete!</h2>
+      <p id="result-desc">The thermopile stabilized before the moon-tide turned.</p>
+      <div class="result-stats">
+        <div class="result-stat">
+          <span class="hud-label">Rig Heat</span>
+          <span class="hud-val" id="result-heat">72%</span>
+        </div>
+        <div class="result-stat">
+          <span class="hud-label">Doors</span>
+          <span class="hud-val" id="result-doors">0 / 0</span>
+        </div>
+        <div class="result-stat">
+          <span class="hud-label">Time Left</span>
+          <span class="hud-val" id="result-time">01:12</span>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button class="btn btn-secondary" type="button" id="result-levels-btn">Level Select</button>
+        <button class="btn btn-secondary" type="button" id="result-retry-btn">Retry (R)</button>
+        <button class="btn btn-primary" type="button" id="result-next-btn">Next Level</button>
+      </div>
+    </div>
   </div>
 
   <!-- Launch Preview Modal -->
@@ -1179,6 +1566,8 @@
       document.getElementById("progress-pill").textContent = `${state.cleared.length} / ${LEVELS.length} Cleared`;
       document.getElementById("audio-label").textContent = state.audio ? "SFX: On" : "SFX: Off";
       document.getElementById("audio-toggle").classList.toggle("off", !state.audio);
+      document.getElementById("game-mute-label").textContent = state.audio ? "Mute" : "Unmute";
+      document.getElementById("game-mute-btn").classList.toggle("off", !state.audio);
       document.getElementById("motion-label").textContent = state.motion ? "Motion: On" : "Motion: Off";
       document.getElementById("motion-toggle").classList.toggle("off", !state.motion);
     }
@@ -1237,23 +1626,279 @@
     }
 
     function openLevelModal(levelId) {
-      const lvl = LEVELS.find((l) => l.id === Number(levelId));
-      if (!lvl) return;
-      activeModalLevelId = lvl.id;
-      document.getElementById("modal-kicker").textContent = `LEVEL ${lvl.id} · ${lvl.twist.toUpperCase()}`;
-      document.getElementById("modal-title").textContent = lvl.title;
-      document.getElementById("modal-desc").textContent = lvl.desc;
-      document.getElementById("modal-meta").innerHTML = `
-        <span class="diff-badge ${diffClass(lvl.filterKey)}">${lvl.difficulty}</span>
-        <span class="stat-chip">${lvl.nodes} nodes</span>
-        <span class="stat-chip">${lvl.doors}</span>
-        <span class="stat-chip">${lvl.eddies}</span>
-      `;
-      const isCleared = state.cleared.includes(lvl.id);
-      document.getElementById("modal-mark-done").textContent = isCleared ? "Unmark Cleared" : "Mark Cleared";
-      document.getElementById("launch-modal").classList.add("open");
+      startGameLevel(Number(levelId));
+    }
+
+    // Phase 2: #game-view runtime shell
+    const gameView = document.getElementById("game-view");
+    const gameCanvas = document.getElementById("game-canvas");
+    const gctx = gameCanvas.getContext("2d");
+    const resultModal = document.getElementById("result-modal");
+
+    let gameSession = {
+      active: false,
+      level: LEVELS[0],
+      doorTotal: 0,
+      doorsPowered: 0,
+      rigHeat: 68,
+      timeLeft: 90,
+      cycleTime: 0,
+      cycleDuration: 8,
+      resultOpen: false,
+      lastTs: 0,
+      rafId: null
+    };
+
+    function parseDoorCount(doorsText) {
+      const m = doorsText.match(/\d+/);
+      return m ? Number(m[0]) : 0;
+    }
+
+    function formatTimer(seconds) {
+      const s = Math.max(0, Math.ceil(seconds));
+      const mm = String(Math.floor(s / 60)).padStart(2, "0");
+      const ss = String(s % 60).padStart(2, "0");
+      return `${mm}:${ss}`;
+    }
+
+    function resizeGameCanvas() {
+      if (!gameView.classList.contains("active")) return;
+      const stage = gameCanvas.parentElement;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      gameCanvas.width = Math.floor(stage.clientWidth * dpr);
+      gameCanvas.height = Math.floor(stage.clientHeight * dpr);
+      gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function updateGameHUD() {
+      const progress = (gameSession.cycleTime % gameSession.cycleDuration) / gameSession.cycleDuration;
+      const isExpansion = progress < 0.5;
+      const phaseProgress = isExpansion ? (progress / 0.5) : ((progress - 0.5) / 0.5);
+      const pct = Math.round(phaseProgress * 100);
+
+      const phaseLabel = document.getElementById("hud-phase-label");
+      phaseLabel.textContent = isExpansion ? "Expansion" : "Contraction";
+      phaseLabel.className = `phase-name ${isExpansion ? "expansion" : "contraction"}`;
+      document.getElementById("hud-phase-pct").textContent = `${pct}%`;
+
+      const phaseFill = document.getElementById("hud-phase-fill");
+      phaseFill.style.width = `${pct}%`;
+      phaseFill.classList.toggle("contraction", !isExpansion);
+      document.getElementById("hud-phase-bar-wrap").setAttribute("aria-valuenow", String(pct));
+
+      document.getElementById("hud-rig-heat").textContent = `${Math.round(gameSession.rigHeat)}%`;
+      document.getElementById("hud-doors").textContent = `${gameSession.doorsPowered} / ${gameSession.doorTotal}`;
+      document.getElementById("hud-timer").textContent = formatTimer(gameSession.timeLeft);
+    }
+
+    function renderGameCanvas(now) {
+      const w = gameCanvas.clientWidth;
+      const h = gameCanvas.clientHeight;
+      if (w === 0 || h === 0) return;
+
+      const progress = (gameSession.cycleTime % gameSession.cycleDuration) / gameSession.cycleDuration;
+      const isExpansion = progress < 0.5;
+      const pulse = Math.sin(now * 0.0022);
+
+      // Deep basin background
+      const bg = gctx.createRadialGradient(w * 0.5, h * 0.48, 30, w * 0.5, h * 0.5, Math.max(w, h) * 0.65);
+      bg.addColorStop(0, isExpansion ? "rgba(255, 122, 61, 0.14)" : "rgba(56, 189, 248, 0.16)");
+      bg.addColorStop(0.55, "rgba(8, 28, 42, 0.96)");
+      bg.addColorStop(1, "#030b11");
+      gctx.fillStyle = bg;
+      gctx.fillRect(0, 0, w, h);
+
+      // Subtle coordinate grid
+      gctx.strokeStyle = "rgba(125, 211, 252, 0.055)";
+      gctx.lineWidth = 1;
+      const step = 48;
+      for (let x = (w % step) / 2; x < w; x += step) {
+        gctx.beginPath();
+        gctx.moveTo(x, 0);
+        gctx.lineTo(x, h);
+        gctx.stroke();
+      }
+      for (let y = (h % step) / 2; y < h; y += step) {
+        gctx.beginPath();
+        gctx.moveTo(0, y);
+        gctx.lineTo(w, y);
+        gctx.stroke();
+      }
+
+      // Preview tidepool nodes scaled to full canvas
+      const lvl = gameSession.level;
+      const marginX = Math.min(180, w * 0.18);
+      const spanX = Math.max(120, w - marginX * 2);
+      const nodes = Array.from({ length: lvl.nodes }, (_, i) => ({
+        x: marginX + (spanX * i) / Math.max(1, lvl.nodes - 1),
+        y: h * 0.5 + Math.sin(i * 1.4 + lvl.id) * Math.min(110, h * 0.2)
+      }));
+
+      // Path line
+      gctx.beginPath();
+      nodes.forEach((n, idx) => (idx === 0 ? gctx.moveTo(n.x, n.y) : gctx.lineTo(n.x, n.y)));
+      gctx.strokeStyle = isExpansion ? "rgba(251, 146, 60, 0.35)" : "rgba(56, 189, 248, 0.35)";
+      gctx.lineWidth = 4;
+      gctx.stroke();
+
+      // Decorative preview eddy ring if level has eddies
+      if (!lvl.eddies.toLowerCase().includes("no eddies")) {
+        const ex = w * 0.5 + Math.cos(now * 0.0009) * 28;
+        const ey = h * 0.5 + Math.sin(now * 0.0011) * 18;
+        gctx.save();
+        gctx.translate(ex, ey);
+        gctx.rotate(now * 0.0015);
+        gctx.strokeStyle = "rgba(45, 212, 191, 0.5)";
+        gctx.setLineDash([12, 8]);
+        gctx.lineWidth = 2.5;
+        gctx.beginPath();
+        gctx.arc(0, 0, 56 + pulse * 6, 0, Math.PI * 2);
+        gctx.stroke();
+        gctx.restore();
+      }
+
+      // Draw nodes
+      nodes.forEach((n, i) => {
+        const r = i === 0 ? 18 + pulse * 2 : 13;
+        gctx.beginPath();
+        gctx.arc(n.x, n.y, r + 10, 0, Math.PI * 2);
+        gctx.fillStyle = i === 0 ? "rgba(255, 122, 61, 0.16)" : "rgba(56, 189, 248, 0.14)";
+        gctx.fill();
+
+        gctx.beginPath();
+        gctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+        gctx.fillStyle = i === 0 ? "#ff7a3d" : lvl.accent;
+        gctx.fill();
+        gctx.strokeStyle = "rgba(255,255,255,0.65)";
+        gctx.lineWidth = 2;
+        gctx.stroke();
+      });
+
+      // Center stage label for Phase 2
+      gctx.fillStyle = "rgba(230, 243, 248, 0.45)";
+      gctx.font = "600 13px 'JetBrains Mono', monospace";
+      gctx.textAlign = "center";
+      gctx.fillText(
+        `LEVEL ${lvl.id}: ${lvl.title.toUpperCase()}  ·  FULLSCREEN CANVAS READY`,
+        w * 0.5,
+        h - 24
+      );
+    }
+
+    function gameLoop(ts) {
+      if (!gameSession.active) return;
+      if (!gameSession.lastTs) gameSession.lastTs = ts;
+      const dt = Math.min(0.1, (ts - gameSession.lastTs) / 1000);
+      gameSession.lastTs = ts;
+
+      if (!gameSession.resultOpen) {
+        gameSession.cycleTime += dt;
+        gameSession.timeLeft = Math.max(0, gameSession.timeLeft - dt);
+        const isExpansion = (gameSession.cycleTime % gameSession.cycleDuration) < (gameSession.cycleDuration / 2);
+        gameSession.rigHeat = Math.max(20, Math.min(98, gameSession.rigHeat + (isExpansion ? dt * 1.6 : -dt * 1.2)));
+        updateGameHUD();
+        if (gameSession.timeLeft <= 0) {
+          showGameResult("lose");
+        }
+      }
+
+      renderGameCanvas(ts);
+      gameSession.rafId = requestAnimationFrame(gameLoop);
+    }
+
+    function startGameLevel(levelId) {
+      const lvl = LEVELS.find((l) => l.id === levelId) || LEVELS[0];
+      gameSession.level = lvl;
+      gameSession.doorTotal = parseDoorCount(lvl.doors);
+      gameSession.doorsPowered = 0;
+      gameSession.rigHeat = 68;
+      gameSession.timeLeft = Math.max(60, 100 - lvl.id * 2);
+      gameSession.cycleTime = 0;
+      gameSession.resultOpen = false;
+      gameSession.lastTs = 0;
+      gameSession.active = true;
+
+      document.getElementById("hud-lvl-num").textContent = `Level ${lvl.id} · ${lvl.difficulty}`;
+      document.getElementById("hud-lvl-name").textContent = lvl.title;
+      document.getElementById("game-hint-text").textContent =
+        `${lvl.twist}: ${lvl.nodes} nodes · ${lvl.doors} · ${lvl.eddies}.`;
+
+      resultModal.classList.remove("open");
+      document.body.classList.add("in-game");
+      gameView.classList.add("active");
+      gameView.setAttribute("aria-hidden", "false");
+
+      resizeGameCanvas();
+      updateGameHUD();
+      if (gameSession.rafId) cancelAnimationFrame(gameSession.rafId);
+      gameSession.rafId = requestAnimationFrame(gameLoop);
       playChime(680);
     }
+
+    function exitGameView() {
+      gameSession.active = false;
+      gameSession.resultOpen = false;
+      if (gameSession.rafId) cancelAnimationFrame(gameSession.rafId);
+      resultModal.classList.remove("open");
+      gameView.classList.remove("active");
+      gameView.setAttribute("aria-hidden", "true");
+      document.body.classList.remove("in-game");
+      showView("levels");
+    }
+
+    function showGameResult(outcome) {
+      gameSession.resultOpen = true;
+      const isWin = outcome === "win";
+      const badge = document.getElementById("result-badge");
+      badge.textContent = isWin ? "Basin Balanced" : "Moon-Tide Expired";
+      badge.className = `result-badge ${isWin ? "win" : "lose"}`;
+      document.getElementById("result-title").textContent = isWin ? "Level Complete!" : "Thermopile Cooled";
+      document.getElementById("result-desc").textContent = isWin
+        ? `${gameSession.level.title} stabilized before the moon-tide turned.`
+        : `The ember lost thermal charge in ${gameSession.level.title}. Try again!`;
+
+      document.getElementById("result-heat").textContent = `${Math.round(gameSession.rigHeat)}%`;
+      document.getElementById("result-doors").textContent = `${gameSession.doorsPowered} / ${gameSession.doorTotal}`;
+      document.getElementById("result-time").textContent = formatTimer(gameSession.timeLeft);
+
+      const nextBtn = document.getElementById("result-next-btn");
+      nextBtn.style.display = isWin && gameSession.level.id < LEVELS.length ? "inline-flex" : "none";
+
+      if (isWin && !state.cleared.includes(gameSession.level.id)) {
+        state.cleared.push(gameSession.level.id);
+        saveState();
+        updateProgressUI();
+        renderLevels();
+      }
+
+      resultModal.classList.add("open");
+      playChime(isWin ? 780 : 280);
+      setTimeout(() => {
+        (isWin && gameSession.level.id < LEVELS.length
+          ? nextBtn
+          : document.getElementById("result-retry-btn")
+        ).focus();
+      }, 20);
+    }
+
+    window.showGameResult = showGameResult;
+
+    document.getElementById("game-back-btn").addEventListener("click", exitGameView);
+    document.getElementById("game-restart-btn").addEventListener("click", () => startGameLevel(gameSession.level.id));
+    document.getElementById("game-mute-btn").addEventListener("click", () => {
+      state.audio = !state.audio;
+      saveState();
+      updateProgressUI();
+      if (state.audio) playChime(660);
+    });
+    document.getElementById("test-win-btn").addEventListener("click", () => showGameResult("win"));
+    document.getElementById("test-lose-btn").addEventListener("click", () => showGameResult("lose"));
+    document.getElementById("result-levels-btn").addEventListener("click", exitGameView);
+    document.getElementById("result-retry-btn").addEventListener("click", () => startGameLevel(gameSession.level.id));
+    document.getElementById("result-next-btn").addEventListener("click", () => {
+      startGameLevel(Math.min(LEVELS.length, gameSession.level.id + 1));
+    });
+    window.addEventListener("resize", resizeGameCanvas);
 
     function closeModal() {
       document.getElementById("launch-modal").classList.remove("open");
@@ -1309,6 +1954,19 @@
       if (e.target.id === "launch-modal") closeModal();
     });
     document.addEventListener("keydown", (e) => {
+      if (gameSession.active) {
+        if (e.key === "Escape") {
+          exitGameView();
+        } else if (e.key === "r" || e.key === "R") {
+          startGameLevel(gameSession.level.id);
+        } else if (e.key === "m" || e.key === "M") {
+          state.audio = !state.audio;
+          saveState();
+          updateProgressUI();
+          if (state.audio) playChime(660);
+        }
+        return;
+      }
       if (e.key === "Escape") closeModal();
     });
 
