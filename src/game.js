@@ -1,0 +1,510 @@
+/* ==========================================================
+   Halcyon Thermopile — Phase 7: Game Setup & Core Loop
+   Helpers: clamp, dist, circleRectCollide, resolveCircleRect
+   Class: ThermopileGame
+   ========================================================== */
+
+(function () {
+  "use strict";
+
+  // Math & Collision Helpers
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function dist(ax, ay, bx, by) {
+    return Math.hypot(bx - ax, by - ay);
+  }
+
+  function circleRectCollide(cx, cy, r, rect) {
+    const closestX = clamp(cx, rect.x, rect.x + rect.w);
+    const closestY = clamp(cy, rect.y, rect.y + rect.h);
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return dx * dx + dy * dy < r * r;
+  }
+
+  function resolveCircleRect(circle, rect) {
+    const closestX = clamp(circle.x, rect.x, rect.x + rect.w);
+    const closestY = clamp(circle.y, rect.y, rect.y + rect.h);
+    const dx = circle.x - closestX;
+    const dy = circle.y - closestY;
+    const dSq = dx * dx + dy * dy;
+
+    if (dSq >= circle.r * circle.r) return false;
+
+    const d = Math.sqrt(dSq);
+    if (d > 0.0001) {
+      const overlap = circle.r - d;
+      circle.x += (dx / d) * overlap;
+      circle.y += (dy / d) * overlap;
+    } else {
+      // Center is inside the rectangle; push out along shortest axis
+      const leftPen = Math.abs(circle.x - rect.x);
+      const rightPen = Math.abs(rect.x + rect.w - circle.x);
+      const topPen = Math.abs(circle.y - rect.y);
+      const bottomPen = Math.abs(rect.y + rect.h - circle.y);
+      const minPen = Math.min(leftPen, rightPen, topPen, bottomPen);
+      if (minPen === leftPen) circle.x = rect.x - circle.r;
+      else if (minPen === rightPen) circle.x = rect.x + rect.w + circle.r;
+      else if (minPen === topPen) circle.y = rect.y - circle.r;
+      else circle.y = rect.y + rect.h + circle.r;
+    }
+    return true;
+  }
+
+  function cloneData(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  class ThermopileGame {
+    constructor(options = {}) {
+      this.canvas = options.canvas || document.getElementById("game-canvas");
+      this.ctx = this.canvas ? this.canvas.getContext("2d") : null;
+      this.callbacks = {
+        onHudUpdate: options.onHudUpdate || (() => {}),
+        onWin: options.onWin || (() => {}),
+        onLose: options.onLose || (() => {}),
+        onExit: options.onExit || (() => {}),
+        onHint: options.onHint || (() => {})
+      };
+
+      this.levelDef = null;
+      this.state = null;
+      this.running = false;
+      this.rafId = null;
+      this.lastTs = 0;
+
+      this.keys = new Set();
+      this.moveTarget = null;
+
+      this._onKeyDown = this._handleKeyDown.bind(this);
+      this._onKeyUp = this._handleKeyUp.bind(this);
+      this._onPointerDown = this._handlePointerDown.bind(this);
+      this._loop = this._loop.bind(this);
+
+      this._bindEvents();
+    }
+
+    _bindEvents() {
+      window.addEventListener("keydown", this._onKeyDown);
+      window.addEventListener("keyup", this._onKeyUp);
+      if (this.canvas) {
+        this.canvas.addEventListener("pointerdown", this._onPointerDown);
+      }
+    }
+
+    destroy() {
+      this.stop();
+      window.removeEventListener("keydown", this._onKeyDown);
+      window.removeEventListener("keyup", this._onKeyUp);
+      if (this.canvas) {
+        this.canvas.removeEventListener("pointerdown", this._onPointerDown);
+      }
+    }
+
+    _handleKeyDown(e) {
+      if (!this.running || !this.state) return;
+      const k = e.key.toLowerCase();
+
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) {
+        e.preventDefault();
+      }
+
+      if (k === "r") {
+        this.restart();
+        return;
+      }
+      if (k === "escape") {
+        this.stop();
+        this.callbacks.onExit();
+        return;
+      }
+      if (k === " " || k === "e") {
+        this.interact();
+        return;
+      }
+
+      this.keys.add(k);
+      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
+        this.moveTarget = null;
+      }
+    }
+
+    _handleKeyUp(e) {
+      this.keys.delete(e.key.toLowerCase());
+    }
+
+    _handlePointerDown(e) {
+      if (!this.running || !this.state || !this.canvas) return;
+      const rect = this.canvas.getBoundingClientRect();
+      const scaleX = this.state.width / rect.width;
+      const scaleY = this.state.height / rect.height;
+      const x = (e.clientX - rect.left) * scaleX;
+      const y = (e.clientY - rect.top) * scaleY;
+
+      this.moveTarget = { x: clamp(x, 30, this.state.width - 30), y: clamp(y, 30, this.state.height - 30) };
+
+      // Quick interact if clicking near the player
+      if (dist(this.state.player.x, this.state.player.y, x, y) < 58) {
+        this.interact();
+      }
+    }
+
+    startLevel(levelId) {
+      const levels = (window.Halcyon && window.Halcyon.LEVEL_DATA) || [];
+      const found = levels.find((l) => l.id === Number(levelId)) || levels[0];
+      if (!found) return false;
+
+      this.levelDef = cloneData(found);
+      this.state = {
+        levelId: this.levelDef.id,
+        name: this.levelDef.name,
+        width: this.levelDef.width,
+        height: this.levelDef.height,
+        timeLeft: this.levelDef.timeLimit,
+        phaseDuration: this.levelDef.phaseDuration || 8,
+        cycleTime: 0,
+        phase: "expansion",
+        phaseProgress: 0,
+        ended: false,
+        player: {
+          x: this.levelDef.playerStart.x,
+          y: this.levelDef.playerStart.y,
+          r: 16,
+          speed: 220,
+          rigHeat: 68,
+          carryingEmber: false,
+          invuln: 0
+        },
+        walls: cloneData(this.levelDef.walls),
+        embers: cloneData(this.levelDef.embers).map((em) => ({ ...em, collected: false })),
+        thermopiles: cloneData(this.levelDef.thermopiles).map((tp) => ({
+          ...tp,
+          hotCharged: 0,
+          coldCharged: 0
+        })),
+        doors: cloneData(this.levelDef.doors),
+        eddies: cloneData(this.levelDef.eddies).map((ed) => ({ ...ed, targetIdx: 1 })),
+        exit: cloneData(this.levelDef.exit)
+      };
+
+      this.keys.clear();
+      this.moveTarget = null;
+      this.lastTs = 0;
+
+      if (this.canvas) {
+        this.canvas.width = this.state.width;
+        this.canvas.height = this.state.height;
+      }
+
+      this.callbacks.onHint(this.levelDef.hint || "");
+      this.running = true;
+      if (this.rafId) cancelAnimationFrame(this.rafId);
+      this.rafId = requestAnimationFrame(this._loop);
+      return true;
+    }
+
+    restart() {
+      if (this.levelDef) {
+        this.startLevel(this.levelDef.id);
+      }
+    }
+
+    stop() {
+      this.running = false;
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    }
+
+    interact() {
+      if (!this.state || this.state.ended) return;
+      const p = this.state.player;
+      const sound = window.Halcyon && window.Halcyon.sound;
+
+      // Harvest nearby ember
+      for (const em of this.state.embers) {
+        if (!em.collected && dist(p.x, p.y, em.x, em.y) < 48) {
+          em.collected = true;
+          p.carryingEmber = true;
+          p.rigHeat = Math.min(100, p.rigHeat + 20);
+          if (sound) sound.playHarvest();
+          return;
+        }
+      }
+
+      // Charge nearby thermopile hot/cold node
+      for (const tp of this.state.thermopiles) {
+        if (dist(p.x, p.y, tp.hotNode.x, tp.hotNode.y) < tp.hotNode.radius + 32) {
+          tp.hotCharged = Math.min(100, tp.hotCharged + 50);
+          p.rigHeat = Math.min(100, p.rigHeat + 10);
+          if (sound) sound.playChargeHot();
+          this._checkThermopileSurge(tp);
+          return;
+        }
+        if (dist(p.x, p.y, tp.coldNode.x, tp.coldNode.y) < tp.coldNode.radius + 32) {
+          tp.coldCharged = Math.min(100, tp.coldCharged + 50);
+          p.rigHeat = Math.max(0, p.rigHeat - 10);
+          if (sound) sound.playChillCold();
+          this._checkThermopileSurge(tp);
+          return;
+        }
+      }
+    }
+
+    _checkThermopileSurge(tp) {
+      if (tp.hotCharged >= 100 && tp.coldCharged >= 100) {
+        tp.hotCharged = 0;
+        tp.coldCharged = 0;
+        const sound = window.Halcyon && window.Halcyon.sound;
+        if (sound) sound.playSurge();
+
+        const nextDoor = this.state.doors.find((d) => !d.open);
+        if (nextDoor) {
+          nextDoor.powered += 1;
+          if (nextDoor.powered >= nextDoor.surgesRequired) {
+            nextDoor.open = true;
+            if (sound) sound.playDoorOpen();
+          }
+        }
+      }
+    }
+
+    _loop(ts) {
+      if (!this.running) return;
+      if (!this.lastTs) this.lastTs = ts;
+      const dt = Math.min(0.05, (ts - this.lastTs) / 1000);
+      this.lastTs = ts;
+
+      this._update(dt);
+      this._render();
+
+      this.rafId = requestAnimationFrame(this._loop);
+    }
+
+    _update(dt) {
+      const s = this.state;
+      if (!s || s.ended) return;
+
+      // Cycle timer & phase shift
+      const prevPhase = s.phase;
+      s.cycleTime += dt;
+      const norm = (s.cycleTime % s.phaseDuration) / s.phaseDuration;
+      s.phase = norm < 0.5 ? "expansion" : "contraction";
+      s.phaseProgress = s.phase === "expansion" ? norm / 0.5 : (norm - 0.5) / 0.5;
+
+      if (s.phase !== prevPhase && window.Halcyon && window.Halcyon.sound) {
+        window.Halcyon.sound.playPhaseShift(s.phase === "expansion");
+      }
+
+      // Moon-tide timer
+      s.timeLeft = Math.max(0, s.timeLeft - dt);
+      if (s.timeLeft <= 0) {
+        s.ended = true;
+        this.callbacks.onLose(this._hudSnapshot());
+        return;
+      }
+
+      // Player movement (WASD / Arrows / Click target)
+      const p = s.player;
+      let vx = 0;
+      let vy = 0;
+      if (this.keys.has("w") || this.keys.has("arrowup")) vy -= 1;
+      if (this.keys.has("s") || this.keys.has("arrowdown")) vy += 1;
+      if (this.keys.has("a") || this.keys.has("arrowleft")) vx -= 1;
+      if (this.keys.has("d") || this.keys.has("arrowright")) vx += 1;
+
+      if (vx !== 0 || vy !== 0) {
+        const len = Math.hypot(vx, vy);
+        p.x += (vx / len) * p.speed * dt;
+        p.y += (vy / len) * p.speed * dt;
+      } else if (this.moveTarget) {
+        const d = dist(p.x, p.y, this.moveTarget.x, this.moveTarget.y);
+        if (d > 4) {
+          const step = Math.min(d, p.speed * dt);
+          p.x += ((this.moveTarget.x - p.x) / d) * step;
+          p.y += ((this.moveTarget.y - p.y) / d) * step;
+        } else {
+          this.moveTarget = null;
+        }
+      }
+
+      // Collide with walls and closed doors
+      for (const w of s.walls) resolveCircleRect(p, w);
+      for (const d of s.doors) {
+        if (!d.open) resolveCircleRect(p, d);
+      }
+
+      // Update patrolling eddies
+      if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
+      for (const ed of s.eddies) {
+        const target = ed.path[ed.targetIdx % ed.path.length];
+        const d = dist(ed.x, ed.y, target.x, target.y);
+        if (d < 4) {
+          ed.targetIdx = (ed.targetIdx + 1) % ed.path.length;
+        } else {
+          const step = Math.min(d, ed.speed * dt);
+          ed.x += ((target.x - ed.x) / d) * step;
+          ed.y += ((target.y - ed.y) / d) * step;
+        }
+
+        if (p.invuln <= 0 && dist(p.x, p.y, ed.x, ed.y) < p.r + ed.radius - 4) {
+          p.invuln = 0.85;
+          p.rigHeat = Math.max(0, p.rigHeat - 14);
+          if (window.Halcyon && window.Halcyon.sound) {
+            window.Halcyon.sound.playEddyHit();
+          }
+        }
+      }
+
+      // Check exit win condition
+      if (dist(p.x, p.y, s.exit.x, s.exit.y) < p.r + s.exit.radius) {
+        s.ended = true;
+        this.callbacks.onWin(this._hudSnapshot());
+        return;
+      }
+
+      this.callbacks.onHudUpdate(this._hudSnapshot());
+    }
+
+    _hudSnapshot() {
+      const s = this.state;
+      const doorsOpen = s.doors.filter((d) => d.open).length;
+      return {
+        levelId: s.levelId,
+        name: s.name,
+        phase: s.phase,
+        phaseProgress: s.phaseProgress,
+        rigHeat: s.player.rigHeat,
+        doorsOpen,
+        doorsTotal: s.doors.length,
+        timeLeft: s.timeLeft
+      };
+    }
+
+    _render() {
+      const ctx = this.ctx;
+      const s = this.state;
+      if (!ctx || !s) return;
+
+      const isExp = s.phase === "expansion";
+      ctx.fillStyle = isExp ? "#0c1922" : "#071622";
+      ctx.fillRect(0, 0, s.width, s.height);
+
+      // Subtle grid
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.055)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= s.width; x += 48) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, s.height);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= s.height; y += 48) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(s.width, y);
+        ctx.stroke();
+      }
+
+      // Walls
+      ctx.fillStyle = "#162d3c";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+      ctx.lineWidth = 1.5;
+      for (const w of s.walls) {
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+        ctx.strokeRect(w.x, w.y, w.w, w.h);
+      }
+
+      // Doors
+      for (const d of s.doors) {
+        if (d.open) continue;
+        ctx.fillStyle = "rgba(245, 158, 11, 0.3)";
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2;
+        ctx.fillRect(d.x, d.y, d.w, d.h);
+        ctx.strokeRect(d.x, d.y, d.w, d.h);
+        ctx.fillStyle = "#fde68a";
+        ctx.font = "700 12px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(`${d.powered}/${d.surgesRequired}`, d.x + d.w / 2, d.y + d.h / 2 + 4);
+      }
+
+      // Thermopile nodes
+      for (const tp of s.thermopiles) {
+        for (const [node, color, val] of [
+          [tp.hotNode, "#ff7a3d", tp.hotCharged],
+          [tp.coldNode, "#38bdf8", tp.coldCharged]
+        ]) {
+          ctx.beginPath();
+          ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+          ctx.fillStyle = val >= 100 ? color : "rgba(12, 28, 38, 0.9)";
+          ctx.fill();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          ctx.fillStyle = "#e8f4f8";
+          ctx.font = "700 10px 'JetBrains Mono', monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(node.label, node.x, node.y + 4);
+        }
+      }
+
+      // Embers
+      for (const em of s.embers) {
+        if (em.collected) continue;
+        ctx.beginPath();
+        ctx.arc(em.x, em.y, 11, 0, Math.PI * 2);
+        ctx.fillStyle = "#ff7a3d";
+        ctx.fill();
+        ctx.strokeStyle = "#fde68a";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // Exit
+      ctx.beginPath();
+      ctx.arc(s.exit.x, s.exit.y, s.exit.radius, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(45, 212, 191, 0.22)";
+      ctx.fill();
+      ctx.strokeStyle = "#2dd4bf";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = "#5eead4";
+      ctx.font = "700 12px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("EXIT", s.exit.x, s.exit.y + 4);
+
+      // Eddies
+      for (const ed of s.eddies) {
+        ctx.save();
+        ctx.translate(ed.x, ed.y);
+        ctx.rotate(s.cycleTime * 2.5);
+        ctx.beginPath();
+        ctx.arc(0, 0, ed.radius, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+        ctx.setLineDash([8, 6]);
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Player
+      const p = s.player;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.invuln > 0 ? "#fda4af" : "#ffffff";
+      ctx.fill();
+      ctx.strokeStyle = isExp ? "#f59e0b" : "#38bdf8";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+  }
+
+  window.Halcyon = window.Halcyon || {};
+  window.Halcyon.math = { clamp, dist, circleRectCollide, resolveCircleRect };
+  window.Halcyon.ThermopileGame = ThermopileGame;
+})();
