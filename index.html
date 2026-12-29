@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Halcyon Thermopile</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #06121a;
+      --bg-mid: #0b1f2c;
+      --surface: rgba(13, 33, 46, 0.72);
+      --surface-strong: rgba(15, 39, 54, 0.92);
+      --border: rgba(125, 211, 252, 0.16);
+      --border-strong: rgba(125, 211, 252, 0.34);
+      --text: #e6f3f8;
+      --text-muted: #93b0be;
+      --amber: #f59e0b;
+      --ember: #ff7a3d;
+      --cyan: #38bdf8;
+      --teal: #2dd4bf;
+      --violet: #a78bfa;
+      --rose: #fb7185;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --shadow: 0 18px 45px rgba(0, 0, 0, 0.38);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(255, 122, 61, 0.14), transparent 36%),
+        radial-gradient(circle at 82% 18%, rgba(56, 189, 248, 0.16), transparent 38%),
+        radial-gradient(circle at 50% 90%, rgba(45, 212, 191, 0.10), transparent 45%),
+        linear-gradient(180deg, #050f16 0%, #071620 48%, #040d14 100%);
+      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    /* Ambient animated background canvas */
+    #ambient-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.72;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Control Bar */
+    .control-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 24px;
+      background: rgba(5, 15, 22, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: none;
+      border: none;
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, rgba(255, 122, 61, 0.25), rgba(56, 189, 248, 0.25));
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.16);
+    }
+
+    .brand-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.04em;
+    }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+    }
+
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 7px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .nav-tab:hover {
+      color: var(--text);
+    }
+
+    .nav-tab.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(45, 212, 191, 0.22));
+      color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(125, 211, 252, 0.35);
+    }
+
+    .controls-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .progress-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      color: var(--teal);
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(45, 212, 191, 0.1);
+      border: 1px solid rgba(45, 212, 191, 0.28);
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 7px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s, transform 0.15s;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.09);
+      transform: translateY(-1px);
+    }
+
+    .icon-btn.off {
+      color: var(--text-muted);
+      opacity: 0.75;
+    }
+
+    /* Main Container */
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 36px 24px 56px;
+    }
+
+    .view {
+      display: none;
+      animation: fadeUp 0.35s ease;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      padding: 46px 40px 42px;
+      border-radius: var(--radius-lg);
+      background:
+        radial-gradient(circle at 85% 20%, rgba(245, 158, 11, 0.16), transparent 38%),
+        radial-gradient(circle at 12% 88%, rgba(56, 189, 248, 0.18), transparent 40%),
+        var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      margin-bottom: 30px;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--amber);
+      margin-bottom: 14px;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ember);
+      box-shadow: 0 0 12px var(--ember);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
+
+    .hero h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(2.4rem, 5.2vw, 4rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+      margin-bottom: 14px;
+      background: linear-gradient(120deg, #ffffff 0%, #bae6fd 52%, #fdba74 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero-lead {
+      max-width: 660px;
+      font-size: 1.06rem;
+      color: #c2dce7;
+      margin-bottom: 22px;
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-bottom: 28px;
+    }
+
+    .tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+    }
+
+    .tag.genre {
+      border-color: rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.1);
+      color: #7dd3fc;
+    }
+
+    .tag.diff {
+      border-color: rgba(245, 158, 11, 0.38);
+      background: rgba(245, 158, 11, 0.1);
+      color: #fcd34d;
+    }
+
+    .tag.levels {
+      border-color: rgba(45, 212, 191, 0.35);
+      background: rgba(45, 212, 191, 0.1);
+      color: #5eead4;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 13px 24px;
+      border-radius: 12px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.16s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b 0%, #ff7a3d 100%);
+      color: #0b141a;
+      box-shadow: 0 10px 26px rgba(245, 158, 11, 0.28);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 32px rgba(255, 122, 61, 0.38);
+    }
+
+    .btn-secondary {
+      background: rgba(56, 189, 248, 0.12);
+      color: #e0f2fe;
+      border: 1px solid rgba(56, 189, 248, 0.38);
+    }
+
+    .btn-secondary:hover {
+      transform: translateY(-2px);
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(125, 211, 252, 0.6);
+    }
+
+    /* Section Headers */
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .section-head h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .section-head p {
+      color: var(--text-muted);
+      font-size: 0.94rem;
+    }
+
+    /* How It Works Cards */
+    .how-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .how-card {
+      position: relative;
+      padding: 24px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      transition: transform 0.2s ease, border-color 0.2s ease;
+      overflow: hidden;
+    }
+
+    .how-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--border-strong);
+    }
+
+    .how-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 16px;
+    }
+
+    .how-icon.ember {
+      background: rgba(255, 122, 61, 0.16);
+      border: 1px solid rgba(255, 122, 61, 0.38);
+      color: #fdba74;
+    }
+
+    .how-icon.cycle {
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: #7dd3fc;
+    }
+
+    .how-icon.eddy {
+      background: rgba(45, 212, 191, 0.15);
+      border: 1px solid rgba(45, 212, 191, 0.38);
+      color: #5eead4;
+    }
+
+    .how-card h3 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.18rem;
+      margin-bottom: 8px;
+    }
+
+    .how-card p {
+      font-size: 0.92rem;
+      color: #b4cbd6;
+      margin-bottom: 16px;
+    }
+
+    .cycle-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .cycle-fill {
+      height: 100%;
+      width: 55%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8 0%, #f59e0b 55%, #ff7a3d 100%);
+      animation: thermoWave 4s ease-in-out infinite;
+    }
+
+    @keyframes thermoWave {
+      0%, 100% { width: 28%; margin-left: 0; }
+      50% { width: 68%; margin-left: 32%; }
+    }
+
+    .mini-legend {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* Keybind strip */
+    .keybind-strip {
+      margin-top: 26px;
+      padding: 14px 20px;
+      border-radius: var(--radius-md);
+      background: rgba(10, 26, 36, 0.65);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .kbd-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+
+    kbd {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text);
+      margin-right: 4px;
+    }
+
+    /* Level Select */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    .filter-chip {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .filter-chip:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .filter-chip.active {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+    }
+
+    .levels-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .level-card {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 20px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .level-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--border-strong);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.34);
+    }
+
+    .level-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .level-id-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .level-num {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(245, 158, 11, 0.18));
+      border: 1px solid var(--border-strong);
+      flex-shrink: 0;
+    }
+
+    .level-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.16rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .level-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .diff-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .diff-easy { background: rgba(45, 212, 191, 0.14); color: #5eead4; border: 1px solid rgba(45, 212, 191, 0.35); }
+    .diff-medium { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .diff-hard { background: rgba(245, 158, 11, 0.14); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.38); }
+    .diff-expert { background: rgba(167, 139, 250, 0.15); color: #c4b5fd; border: 1px solid rgba(167, 139, 250, 0.38); }
+    .diff-master { background: rgba(251, 113, 133, 0.15); color: #fda4af; border: 1px solid rgba(251, 113, 133, 0.4); }
+
+    .level-preview {
+      height: 54px;
+      border-radius: 10px;
+      background: rgba(4, 13, 20, 0.72);
+      border: 1px solid rgba(125, 211, 252, 0.12);
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      overflow: hidden;
+    }
+
+    .level-desc {
+      font-size: 0.9rem;
+      color: #b8ced9;
+      flex: 1;
+    }
+
+    .level-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .stat-chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.73rem;
+      color: #d6e9f2;
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .level-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .status-text {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .play-lvl-btn {
+      padding: 8px 16px;
+      border-radius: 9px;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fde68a;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .play-lvl-btn:hover {
+      background: linear-gradient(135deg, #f59e0b 0%, #ff7a3d 100%);
+      color: #09131a;
+      border-color: transparent;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      place-items: center;
+      padding: 20px;
+      background: rgba(3, 9, 14, 0.76);
+      backdrop-filter: blur(8px);
+    }
+
+    .modal-backdrop.open {
+      display: grid;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      padding: 26px;
+      border-radius: var(--radius-lg);
+      background: var(--surface-strong);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow);
+      animation: fadeUp 0.2s ease;
+    }
+
+    .modal h3 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.4rem;
+      margin-bottom: 6px;
+    }
+
+    .modal-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px 0 14px;
+    }
+
+    .modal p {
+      color: #b9d1dc;
+      font-size: 0.94rem;
+      margin-bottom: 18px;
+    }
+
+    .modal-note {
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      font-size: 0.84rem;
+      color: #bae6fd;
+      margin-bottom: 20px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 18px 24px 28px;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    @media (max-width: 900px) {
+      .how-grid { grid-template-columns: 1fr; }
+      .levels-grid { grid-template-columns: 1fr; }
+      .hero { padding: 32px 24px; }
+    }
+
+    @media (max-width: 640px) {
+      .control-bar {
+        flex-wrap: wrap;
+        padding: 12px 16px;
+      }
+      .nav-tabs { order: 3; width: 100%; justify-content: center; }
+      main { padding: 22px 16px 40px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="ambient-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <!-- Control Bar -->
+    <header class="control-bar">
+      <button class="brand" type="button" data-nav="home" aria-label="Go to homepage">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3C9.5 7 6 9.6 6 13.5a6 6 0 0 0 12 0C18 9.6 14.5 7 12 3Z" stroke="#fdba74" stroke-width="1.8" fill="rgba(255,122,61,0.22)"/>
+            <path d="M8.5 14.5c1 2 2.5 3 3.5 3s2.5-1 3.5-3" stroke="#7dd3fc" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span>
+          <div class="brand-title">Halcyon Thermopile</div>
+          <div class="brand-sub">PHASE 1 · HUB &amp; LEVELS</div>
+        </span>
+      </button>
+
+      <nav class="nav-tabs" aria-label="Primary">
+        <button class="nav-tab active" type="button" data-nav="home">Home</button>
+        <button class="nav-tab" type="button" data-nav="levels">Level Select</button>
+      </nav>
+
+      <div class="controls-group">
+        <span class="progress-pill" id="progress-pill">0 / 10 Cleared</span>
+        <button class="icon-btn" type="button" id="audio-toggle" title="Toggle ambient sound">
+          <span id="audio-label">SFX: On</span>
+        </button>
+        <button class="icon-btn" type="button" id="motion-toggle" title="Toggle background motion">
+          <span id="motion-label">Motion: On</span>
+        </button>
+        <button class="icon-btn" type="button" id="reset-btn" title="Reset saved progress">Reset</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- HOME VIEW -->
+      <section class="view active" id="view-home" aria-label="Homepage">
+        <div class="hero">
+          <div class="hero-eyebrow">
+            <span class="pulse-dot"></span>
+            Tidal Thermal Logic Puzzle · 10 Handcrafted Levels
+          </div>
+          <h1>Halcyon Thermopile</h1>
+          <p class="hero-lead">
+            Guide cooling embers through shifting tidepool basins. Time every expansion and contraction
+            cycle, open ordered pressure doors, and navigate swirling eddies to balance each thermopile.
+          </p>
+
+          <div class="tag-row">
+            <span class="tag genre">Logic Puzzle</span>
+            <span class="tag genre">Thermal Strategy</span>
+            <span class="tag diff">Easy → Master</span>
+            <span class="tag levels">10 Levels</span>
+            <span class="tag">2D Tidepools</span>
+          </div>
+
+          <div class="cta-row">
+            <button class="btn btn-primary" type="button" id="play-l1-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M8 5v14l11-7L8 5z"/>
+              </svg>
+              Play Level 1
+            </button>
+            <button class="btn btn-secondary" type="button" data-nav="levels">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+              </svg>
+              Level Select
+            </button>
+          </div>
+        </div>
+
+        <div class="section-head">
+          <div>
+            <h2>How It Works</h2>
+            <p>Three core mechanics drive every puzzle from calm coves to the thermopile core.</p>
+          </div>
+        </div>
+
+        <div class="how-grid">
+          <article class="how-card">
+            <div class="how-icon ember" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                <path d="M12 2.5C9.2 6.8 6 9.8 6 14a6 6 0 0 0 12 0c0-4.2-3.2-7.2-6-11.5Z"/>
+                <circle cx="12" cy="14.5" r="2.2" fill="currentColor"/>
+              </svg>
+            </div>
+            <h3>Cooling Embers</h3>
+            <p>
+              Each ember carries finite heat. Reach target nodes before its thermal charge cools out,
+              or recharge it at warm vents to keep your chain alive.
+            </p>
+            <div class="mini-legend">
+              <span>Hot Charge</span>
+              <span>Cools Over Time</span>
+            </div>
+          </article>
+
+          <article class="how-card">
+            <div class="how-icon cycle" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                <path d="M3 12c2.2-4 4.5-4 6.5 0s4.3 4 6.5 0 3.2-3.2 5 0"/>
+                <path d="M12 4v3M12 17v3" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h3>Expansion / Contraction Cycle</h3>
+            <p>
+              Tidepool basins breathe on a steady temperature cycle. Heat expands bridges and opens
+              amber vents; cold contracts narrow gaps and locks pressure plates.
+            </p>
+            <div class="cycle-bar" aria-hidden="true"><div class="cycle-fill"></div></div>
+            <div class="mini-legend">
+              <span>Contraction (Cold)</span>
+              <span>Expansion (Heat)</span>
+            </div>
+          </article>
+
+          <article class="how-card">
+            <div class="how-icon eddy" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                <path d="M12 12m-2 0a2 2 0 1 0 4 0a4.5 4.5 0 1 0 -9 0a7 7 0 1 0 14 0" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h3>Doors &amp; Eddies</h3>
+            <p>
+              Later basins introduce numbered doors that must be unlocked in strict order while
+              drifting or spinning eddies curve your path across the water.
+            </p>
+            <div class="mini-legend">
+              <span>Ordered Gates</span>
+              <span>Moving Currents</span>
+            </div>
+          </article>
+        </div>
+
+        <div class="keybind-strip">
+          <span>Controls planned for gameplay phases:</span>
+          <div class="kbd-list">
+            <span><kbd>Click</kbd> / <kbd>WASD</kbd> Move Ember</span>
+            <span><kbd>Space</kbd> Pulse Cycle</span>
+            <span><kbd>R</kbd> Restart Level</span>
+            <span><kbd>Esc</kbd> Level Select</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- LEVEL SELECT VIEW -->
+      <section class="view" id="view-levels" aria-label="Level Select">
+        <div class="section-head">
+          <div>
+            <h2>Select a Tidepool Level</h2>
+            <p>Every basin introduces a distinct thermal or tidal twist. Difficulty climbs smoothly from Level 1 to 10.</p>
+          </div>
+          <button class="btn btn-secondary" type="button" data-nav="home">← Back Home</button>
+        </div>
+
+        <div class="filter-bar" role="group" aria-label="Filter levels by difficulty">
+          <button class="filter-chip active" type="button" data-filter="all">All (10)</button>
+          <button class="filter-chip" type="button" data-filter="easy">Easy</button>
+          <button class="filter-chip" type="button" data-filter="medium">Medium</button>
+          <button class="filter-chip" type="button" data-filter="hard">Hard</button>
+          <button class="filter-chip" type="button" data-filter="expert">Expert</button>
+          <button class="filter-chip" type="button" data-filter="master">Master</button>
+        </div>
+
+        <div class="levels-grid" id="levels-grid"></div>
+      </section>
+    </main>
+
+    <footer>
+      Halcyon Thermopile · Phase 1 (Home &amp; Level Select) · Gameplay Engine Incoming in Next Phases
+    </footer>
+  </div>
+
+  <!-- Launch Preview Modal -->
+  <div class="modal-backdrop" id="launch-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal">
+      <div class="level-sub" id="modal-kicker">LEVEL 1</div>
+      <h3 id="modal-title">Sheltered Cove Tidepools</h3>
+      <div class="modal-meta" id="modal-meta"></div>
+      <p id="modal-desc"></p>
+      <div class="modal-note">
+        <strong>Phase 1 Preview:</strong> The hub and level catalog are ready. The interactive 2D
+        canvas simulation for this basin will be wired up in the upcoming gameplay phases.
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" type="button" id="modal-close">Close</button>
+        <button class="btn btn-primary" type="button" id="modal-mark-done">Toggle Cleared</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LEVELS = [
+      {
+        id: 1,
+        title: "Sheltered Cove Tidepools",
+        difficulty: "Easy",
+        filterKey: "easy",
+        nodes: 2,
+        doors: "0 doors",
+        eddies: "No eddies",
+        twist: "Starter Basin",
+        desc: "A calm coastal cove to learn cooling embers and your first expansion/contraction cycle with two clear thermal nodes.",
+        accent: "#2dd4bf"
+      },
+      {
+        id: 2,
+        title: "Moon Tide Surge",
+        difficulty: "Easy+",
+        filterKey: "easy",
+        nodes: 3,
+        doors: "2 doors (in order)",
+        eddies: "Moving eddies",
+        twist: "Ordered Gates",
+        desc: "A distinctly different basin from Level 1: unlock two pressure doors in sequence while moving lunar eddies sweep across the lane.",
+        accent: "#38bdf8"
+      },
+      {
+        id: 3,
+        title: "Amber Vent Channel",
+        difficulty: "Medium",
+        filterKey: "medium",
+        nodes: 3,
+        doors: "2 doors",
+        eddies: "1 anchored eddy",
+        twist: "Heat Vents",
+        desc: "Timed amber vents expand narrow causeways during the hot half of the cycle while a steady eddy guards the return curve.",
+        accent: "#f59e0b"
+      },
+      {
+        id: 4,
+        title: "Brinefold Sluices",
+        difficulty: "Medium",
+        filterKey: "medium",
+        nodes: 4,
+        doors: "3 doors",
+        eddies: "2 counter eddies",
+        twist: "Dual Sluices",
+        desc: "Alternating tidal sluices open and shut in pairs as two counter-spinning eddies bend your ember routes.",
+        accent: "#38bdf8"
+      },
+      {
+        id: 5,
+        title: "Kelp Thermocline",
+        difficulty: "Medium+",
+        filterKey: "medium",
+        nodes: 4,
+        doors: "2 doors",
+        eddies: "3 drifting eddies",
+        twist: "Split Temp Layers",
+        desc: "Warm and cold water layers split the pool. Crossing the thermocline flips how quickly your cooling embers lose charge.",
+        accent: "#2dd4bf"
+      },
+      {
+        id: 6,
+        title: "Sunken Brazier Steps",
+        difficulty: "Hard",
+        filterKey: "hard",
+        nodes: 5,
+        doors: "3 doors (in order)",
+        eddies: "2 sweeping eddies",
+        twist: "Terrace Timing",
+        desc: "Stepped limestone terraces ask you to chain contraction bridges quickly before ordered pressure doors reset.",
+        accent: "#f59e0b"
+      },
+      {
+        id: 7,
+        title: "Riptide Condenser",
+        difficulty: "Hard",
+        filterKey: "hard",
+        nodes: 5,
+        doors: "4 doors",
+        eddies: "3 surging eddies",
+        twist: "Riptide Pulses",
+        desc: "Periodic riptide waves surge down the center channel, shifting eddies outward and squeezing your safe window.",
+        accent: "#ff7a3d"
+      },
+      {
+        id: 8,
+        title: "Glass Reef Lattice",
+        difficulty: "Expert",
+        filterKey: "expert",
+        nodes: 6,
+        doors: "4 doors (dual seq)",
+        eddies: "4 orbiting eddies",
+        twist: "Reef Prisms",
+        desc: "Crystalline reef prisms split a single thermal path across a symmetric lattice ringed by orbiting currents.",
+        accent: "#a78bfa"
+      },
+      {
+        id: 9,
+        title: "Caldera Undertow",
+        difficulty: "Expert",
+        filterKey: "expert",
+        nodes: 6,
+        doors: "5 doors",
+        eddies: "4 volatile eddies",
+        twist: "Reversing Current",
+        desc: "Rapid expansion spikes overheat uncooled embers while the deep caldera undertow reverses direction each cycle.",
+        accent: "#a78bfa"
+      },
+      {
+        id: 10,
+        title: "Halcyon Thermopile Core",
+        difficulty: "Master",
+        filterKey: "master",
+        nodes: 7,
+        doors: "5 doors (strict order)",
+        eddies: "5 dynamic eddies",
+        twist: "Grand Finale",
+        desc: "The final crucible: ordered gates, split thermoclines, and surging eddies converge around the beating heart of the thermopile.",
+        accent: "#fb7185"
+      }
+    ];
+
+    const STORAGE_KEY = "halcyon_thermopile_state_v1";
+    let state = loadState();
+    let activeFilter = "all";
+    let activeModalLevelId = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return { cleared: [], audio: true, motion: true, ...JSON.parse(raw) };
+      } catch {}
+      return { cleared: [], audio: true, motion: true };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {}
+    }
+
+    function playChime(freq = 520) {
+      if (!state.audio) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(0.05, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.15);
+      } catch {}
+    }
+
+    function diffClass(key) {
+      return `diff-${key}`;
+    }
+
+    function makeMiniMapSvg(level) {
+      const nodeCount = level.nodes;
+      const dots = Array.from({ length: nodeCount }, (_, i) => {
+        const x = 18 + (i * (220 / Math.max(1, nodeCount - 1)));
+        const y = 27 + Math.sin(i * 1.4 + level.id) * 11;
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="${i === 0 ? '#ff7a3d' : level.accent}" />`;
+      }).join("");
+
+      const hasEddy = !level.eddies.toLowerCase().includes("no eddies");
+      const eddyRing = hasEddy
+        ? `<circle cx="${128 + (level.id % 3) * 18 - 18}" cy="27" r="14" fill="none" stroke="rgba(45,212,191,0.55)" stroke-dasharray="4 3" stroke-width="1.6"/>`
+        : "";
+
+      const doorMatch = level.doors.match(/\d+/);
+      const doorCount = doorMatch ? Number(doorMatch[0]) : 0;
+      const doorsSvg = Array.from({ length: Math.min(doorCount, 4) }, (_, i) => {
+        const x = 62 + i * 44;
+        return `<rect x="${x}" y="17" width="4" height="20" rx="2" fill="rgba(245,158,11,0.75)"/>`;
+      }).join("");
+
+      const pathPts = Array.from({ length: nodeCount }, (_, i) => {
+        const x = 18 + (i * (220 / Math.max(1, nodeCount - 1)));
+        const y = 27 + Math.sin(i * 1.4 + level.id) * 11;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+
+      return `
+        <svg viewBox="0 0 256 54" width="100%" height="54" aria-hidden="true">
+          <polyline points="${pathPts}" fill="none" stroke="rgba(125,211,252,0.28)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          ${eddyRing}
+          ${doorsSvg}
+          ${dots}
+        </svg>
+      `;
+    }
+
+    function updateProgressUI() {
+      document.getElementById("progress-pill").textContent = `${state.cleared.length} / ${LEVELS.length} Cleared`;
+      document.getElementById("audio-label").textContent = state.audio ? "SFX: On" : "SFX: Off";
+      document.getElementById("audio-toggle").classList.toggle("off", !state.audio);
+      document.getElementById("motion-label").textContent = state.motion ? "Motion: On" : "Motion: Off";
+      document.getElementById("motion-toggle").classList.toggle("off", !state.motion);
+    }
+
+    function renderLevels() {
+      const grid = document.getElementById("levels-grid");
+      const filtered = activeFilter === "all"
+        ? LEVELS
+        : LEVELS.filter((l) => l.filterKey === activeFilter);
+
+      grid.innerHTML = filtered.map((lvl) => {
+        const isCleared = state.cleared.includes(lvl.id);
+        return `
+          <article class="level-card">
+            <div class="level-top">
+              <div class="level-id-wrap">
+                <div class="level-num">${lvl.id}</div>
+                <div>
+                  <h3 class="level-title">${lvl.title}</h3>
+                  <div class="level-sub">${lvl.twist}</div>
+                </div>
+              </div>
+              <span class="diff-badge ${diffClass(lvl.filterKey)}">${lvl.difficulty}</span>
+            </div>
+
+            <div class="level-preview">${makeMiniMapSvg(lvl)}</div>
+
+            <p class="level-desc">${lvl.desc}</p>
+
+            <div class="level-stats">
+              <span class="stat-chip">${lvl.nodes} nodes</span>
+              <span class="stat-chip">${lvl.doors}</span>
+              <span class="stat-chip">${lvl.eddies}</span>
+            </div>
+
+            <div class="level-footer">
+              <span class="status-text">${isCleared ? "✓ Marked Cleared" : "Ready to play"}</span>
+              <button class="play-lvl-btn" type="button" data-launch="${lvl.id}">
+                Play Level ${lvl.id}
+              </button>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function showView(viewName) {
+      document.querySelectorAll(".view").forEach((el) => {
+        el.classList.toggle("active", el.id === `view-${viewName}`);
+      });
+      document.querySelectorAll(".nav-tab").forEach((tab) => {
+        tab.classList.toggle("active", tab.dataset.nav === viewName);
+      });
+      playChime(viewName === "levels" ? 620 : 480);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function openLevelModal(levelId) {
+      const lvl = LEVELS.find((l) => l.id === Number(levelId));
+      if (!lvl) return;
+      activeModalLevelId = lvl.id;
+      document.getElementById("modal-kicker").textContent = `LEVEL ${lvl.id} · ${lvl.twist.toUpperCase()}`;
+      document.getElementById("modal-title").textContent = lvl.title;
+      document.getElementById("modal-desc").textContent = lvl.desc;
+      document.getElementById("modal-meta").innerHTML = `
+        <span class="diff-badge ${diffClass(lvl.filterKey)}">${lvl.difficulty}</span>
+        <span class="stat-chip">${lvl.nodes} nodes</span>
+        <span class="stat-chip">${lvl.doors}</span>
+        <span class="stat-chip">${lvl.eddies}</span>
+      `;
+      const isCleared = state.cleared.includes(lvl.id);
+      document.getElementById("modal-mark-done").textContent = isCleared ? "Unmark Cleared" : "Mark Cleared";
+      document.getElementById("launch-modal").classList.add("open");
+      playChime(680);
+    }
+
+    function closeModal() {
+      document.getElementById("launch-modal").classList.remove("open");
+      activeModalLevelId = null;
+    }
+
+    // Event Wiring
+    document.querySelectorAll("[data-nav]").forEach((btn) => {
+      btn.addEventListener("click", () => showView(btn.dataset.nav));
+    });
+
+    document.getElementById("play-l1-btn").addEventListener("click", () => openLevelModal(1));
+
+    document.getElementById("levels-grid").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-launch]");
+      if (btn) openLevelModal(btn.dataset.launch);
+    });
+
+    document.querySelectorAll(".filter-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        activeFilter = chip.dataset.filter;
+        document.querySelectorAll(".filter-chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        renderLevels();
+        playChime(540);
+      });
+    });
+
+    document.getElementById("audio-toggle").addEventListener("click", () => {
+      state.audio = !state.audio;
+      saveState();
+      updateProgressUI();
+      if (state.audio) playChime(660);
+    });
+
+    document.getElementById("motion-toggle").addEventListener("click", () => {
+      state.motion = !state.motion;
+      saveState();
+      updateProgressUI();
+    });
+
+    document.getElementById("reset-btn").addEventListener("click", () => {
+      if (confirm("Reset all cleared levels and preferences?")) {
+        state = { cleared: [], audio: true, motion: true };
+        saveState();
+        updateProgressUI();
+        renderLevels();
+      }
+    });
+
+    document.getElementById("modal-close").addEventListener("click", closeModal);
+    document.getElementById("launch-modal").addEventListener("click", (e) => {
+      if (e.target.id === "launch-modal") closeModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeModal();
+    });
+
+    document.getElementById("modal-mark-done").addEventListener("click", () => {
+      if (activeModalLevelId == null) return;
+      const idx = state.cleared.indexOf(activeModalLevelId);
+      if (idx >= 0) state.cleared.splice(idx, 1);
+      else state.cleared.push(activeModalLevelId);
+      saveState();
+      updateProgressUI();
+      renderLevels();
+      closeModal();
+      playChime(740);
+    });
+
+    // Subtle ambient embers & tidal particles
+    const canvas = document.getElementById("ambient-canvas");
+    const ctx = canvas.getContext("2d");
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    function initParticles() {
+      particles = Array.from({ length: 34 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: 1 + Math.random() * 2.4,
+        vx: (Math.random() - 0.5) * 0.28,
+        vy: -0.15 - Math.random() * 0.28,
+        warm: Math.random() > 0.45,
+        alpha: 0.18 + Math.random() * 0.42
+      }));
+    }
+
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const p of particles) {
+        if (state.motion) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.y < -10) {
+            p.y = canvas.height + 10;
+            p.x = Math.random() * canvas.width;
+          }
+          if (p.x < -10) p.x = canvas.width + 10;
+          if (p.x > canvas.width + 10) p.x = -10;
+        }
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = p.warm
+          ? `rgba(255, 148, 77, ${p.alpha})`
+          : `rgba(56, 189, 248, ${p.alpha})`;
+        ctx.fill();
+      }
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+    initParticles();
+    animate();
+    updateProgressUI();
+    renderLevels();
+  </script>
+</body>
+</html>
