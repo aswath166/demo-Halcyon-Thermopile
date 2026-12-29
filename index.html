@@ -239,7 +239,9 @@
     </header>
 
     <div class="game-stage">
-      <canvas id="game-canvas" aria-label="Halcyon Thermopile game canvas"></canvas>
+      <div class="canvas-frame">
+        <canvas id="game-canvas" aria-label="Halcyon Thermopile game canvas"></canvas>
+      </div>
     </div>
 
     <footer class="game-hintbar">
@@ -520,8 +522,9 @@
 
       grid.innerHTML = filtered.map((lvl) => {
         const isCleared = state.cleared.includes(lvl.id);
+        const isUnlocked = lvl.id === 1 || state.cleared.includes(lvl.id - 1);
         return `
-          <article class="level-card">
+          <article class="level-card${isUnlocked ? "" : " locked"}">
             <div class="level-top">
               <div class="level-id-wrap">
                 <div class="level-num">${lvl.id}</div>
@@ -530,7 +533,10 @@
                   <div class="level-sub">${lvl.twist}</div>
                 </div>
               </div>
-              <span class="diff-badge ${diffClass(lvl.filterKey)}">${lvl.difficulty}</span>
+              ${isUnlocked
+                ? `<span class="diff-badge ${diffClass(lvl.filterKey)}">${lvl.difficulty}</span>`
+                : `<span class="lock-pill">Locked</span>`
+              }
             </div>
 
             <div class="level-preview">${makeMiniMapSvg(lvl)}</div>
@@ -544,9 +550,9 @@
             </div>
 
             <div class="level-footer">
-              <span class="status-text">${isCleared ? "✓ Marked Cleared" : "Ready to play"}</span>
-              <button class="play-lvl-btn" type="button" data-launch="${lvl.id}">
-                Play Level ${lvl.id}
+              <span class="status-text">${isCleared ? "✓ Cleared" : (isUnlocked ? "Ready to play" : `Clear Level ${lvl.id - 1} to unlock`)}</span>
+              <button class="play-lvl-btn" type="button" data-launch="${lvl.id}" ${isUnlocked ? "" : "disabled"}>
+                ${isUnlocked ? `Play Level ${lvl.id}` : `Locked`}
               </button>
             </div>
           </article>
@@ -620,6 +626,9 @@
       phaseLabel.textContent = isExpansion ? "Expansion" : "Contraction";
       phaseLabel.className = `phase-name ${isExpansion ? "expansion" : "contraction"}`;
       document.getElementById("hud-phase-pct").textContent = `${pct}%`;
+
+      gameView.classList.toggle("phase-expansion", isExpansion);
+      gameView.classList.toggle("phase-contraction", !isExpansion);
 
       const phaseFill = document.getElementById("hud-phase-fill");
       phaseFill.style.width = `${pct}%`;
