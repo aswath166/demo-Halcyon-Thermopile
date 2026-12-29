@@ -662,17 +662,78 @@
       };
     }
 
+    render() {
+      this._render();
+    }
+
+    _drawNode(ctx, node, charge, color, isHot) {
+      const ratio = clamp(charge / 100, 0, 1);
+
+      // Outer ambient halo
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, node.radius + 10, 0, Math.PI * 2);
+      ctx.fillStyle = isHot ? "rgba(255, 122, 61, 0.14)" : "rgba(56, 189, 248, 0.14)";
+      ctx.fill();
+
+      // Base disc
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+      ctx.fillStyle = ratio >= 1 ? color : "rgba(8, 22, 32, 0.92)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Progress meter arc
+      if (ratio > 0) {
+        ctx.beginPath();
+        ctx.arc(
+          node.x,
+          node.y,
+          node.radius,
+          -Math.PI / 2,
+          -Math.PI / 2 + Math.PI * 2 * ratio
+        );
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = "round";
+        ctx.stroke();
+      }
+
+      // Label & percentage
+      ctx.fillStyle = ratio >= 1 ? "#061017" : "#e8f4f8";
+      ctx.font = "700 10px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(node.label, node.x, node.y + 1);
+      ctx.font = "600 9px 'JetBrains Mono', monospace";
+      ctx.fillText(`${Math.round(charge)}%`, node.x, node.y + 13);
+    }
+
     _render() {
       const ctx = this.ctx;
       const s = this.state;
       if (!ctx || !s) return;
 
       const isExp = s.phase === "expansion";
-      ctx.fillStyle = isExp ? "#0c1922" : "#071622";
+      const t = s.cycleTime;
+
+      // 1. Water tinted by phase
+      const bg = ctx.createRadialGradient(
+        s.width * 0.5,
+        s.height * 0.45,
+        40,
+        s.width * 0.5,
+        s.height * 0.5,
+        s.width * 0.7
+      );
+      bg.addColorStop(0, isExp ? "rgba(245, 158, 11, 0.16)" : "rgba(56, 189, 248, 0.16)");
+      bg.addColorStop(0.55, isExp ? "#0c1b24" : "#071824");
+      bg.addColorStop(1, "#040c12");
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, s.width, s.height);
 
-      // Subtle grid
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.055)";
+      // 2. Light-pattern grid
+      ctx.strokeStyle = isExp ? "rgba(245, 158, 11, 0.055)" : "rgba(56, 189, 248, 0.065)";
       ctx.lineWidth = 1;
       for (let x = 0; x <= s.width; x += 48) {
         ctx.beginPath();
@@ -687,63 +748,63 @@
         ctx.stroke();
       }
 
-      // Walls
-      ctx.fillStyle = "#162d3c";
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
-      ctx.lineWidth = 1.5;
-      for (const w of s.walls) {
-        ctx.fillRect(w.x, w.y, w.w, w.h);
-        ctx.strokeRect(w.x, w.y, w.w, w.h);
-      }
-
-      // Doors
-      for (const d of s.doors) {
-        if (d.open) continue;
-        ctx.fillStyle = "rgba(245, 158, 11, 0.3)";
-        ctx.strokeStyle = "#f59e0b";
-        ctx.lineWidth = 2;
-        ctx.fillRect(d.x, d.y, d.w, d.h);
-        ctx.strokeRect(d.x, d.y, d.w, d.h);
-        ctx.fillStyle = "#fde68a";
-        ctx.font = "700 12px 'JetBrains Mono', monospace";
-        ctx.textAlign = "center";
-        ctx.fillText(`${d.powered}/${d.surgesRequired}`, d.x + d.w / 2, d.y + d.h / 2 + 4);
-      }
-
-      // Thermopile nodes
-      for (const tp of s.thermopiles) {
-        for (const [node, color, val] of [
-          [tp.hotNode, "#ff7a3d", tp.hotCharged],
-          [tp.coldNode, "#38bdf8", tp.coldCharged]
-        ]) {
+      // 3. Eddy patrol paths
+      ctx.save();
+      ctx.setLineDash([6, 8]);
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
+      ctx.lineWidth = 2;
+      for (const ed of s.eddies) {
+        if (ed.path && ed.path.length > 1) {
           ctx.beginPath();
-          ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
-          ctx.fillStyle = val >= 100 ? color : "rgba(12, 28, 38, 0.9)";
-          ctx.fill();
-          ctx.strokeStyle = color;
-          ctx.lineWidth = 3;
+          ed.path.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
           ctx.stroke();
-
-          ctx.fillStyle = "#e8f4f8";
-          ctx.font = "700 10px 'JetBrains Mono', monospace";
-          ctx.textAlign = "center";
-          ctx.fillText(node.label, node.x, node.y + 4);
         }
       }
+      ctx.restore();
 
-      // Embers
-      for (const em of s.embers) {
-        if (em.collected) continue;
+      // 4. Power lines (thermopile -> next closed door)
+      ctx.save();
+      for (let i = 0; i < s.thermopiles.length; i++) {
+        const tp = s.thermopiles[i];
+        const door = s.doors[Math.min(i, s.doors.length - 1)];
+        const midX = (tp.hotNode.x + tp.coldNode.x) * 0.5;
+        const midY = (tp.hotNode.y + tp.coldNode.y) * 0.5;
+
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.25)";
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(em.x, em.y, 11, 0, Math.PI * 2);
-        ctx.fillStyle = "#ff7a3d";
-        ctx.fill();
-        ctx.strokeStyle = "#fde68a";
-        ctx.lineWidth = 2;
+        ctx.moveTo(tp.hotNode.x, tp.hotNode.y);
+        ctx.lineTo(midX, midY);
+        ctx.lineTo(tp.coldNode.x, tp.coldNode.y);
         ctx.stroke();
+
+        if (door) {
+          ctx.strokeStyle = door.open ? "rgba(45, 212, 191, 0.55)" : "rgba(245, 158, 11, 0.35)";
+          ctx.beginPath();
+          ctx.moveTo(midX, midY);
+          ctx.lineTo(door.x + door.w / 2, door.y + door.h / 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // 5. Walls
+      for (const w of s.walls) {
+        ctx.fillStyle = "#132937";
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+        ctx.strokeStyle = "rgba(125, 211, 252, 0.26)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1);
       }
 
-      // Exit
+      // 6. Exit
+      const exitPulse = 3 + Math.sin(t * 3.2) * 3;
+      ctx.beginPath();
+      ctx.arc(s.exit.x, s.exit.y, s.exit.radius + exitPulse, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.28)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
       ctx.beginPath();
       ctx.arc(s.exit.x, s.exit.y, s.exit.radius, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(45, 212, 191, 0.22)";
@@ -756,29 +817,118 @@
       ctx.textAlign = "center";
       ctx.fillText("EXIT", s.exit.x, s.exit.y + 4);
 
-      // Eddies
+      // 7. Animated doors with charge dots
+      for (const d of s.doors) {
+        if (d.open) {
+          ctx.fillStyle = "rgba(45, 212, 191, 0.14)";
+          ctx.strokeStyle = "rgba(45, 212, 191, 0.45)";
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(d.x, d.y, d.w, d.h);
+          ctx.strokeRect(d.x, d.y, d.w, d.h);
+          ctx.setLineDash([]);
+          continue;
+        }
+        ctx.fillStyle = "rgba(245, 158, 11, 0.28)";
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2;
+        ctx.fillRect(d.x, d.y, d.w, d.h);
+        ctx.strokeRect(d.x, d.y, d.w, d.h);
+
+        // Charge dots
+        const count = d.surgesRequired;
+        const cx = d.x + d.w / 2;
+        const startY = d.y + d.h / 2 - ((count - 1) * 18) / 2;
+        for (let i = 0; i < count; i++) {
+          ctx.beginPath();
+          ctx.arc(cx, startY + i * 18, 5, 0, Math.PI * 2);
+          ctx.fillStyle = i < d.powered ? "#5eead4" : "rgba(6, 16, 23, 0.85)";
+          ctx.fill();
+          ctx.strokeStyle = i < d.powered ? "#2dd4bf" : "#f59e0b";
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        }
+      }
+
+      // 8. Glowing embers
+      for (const em of s.embers) {
+        if (em.collected) continue;
+        const glow = 16 + Math.sin(t * 4 + em.x) * 3;
+        ctx.beginPath();
+        ctx.arc(em.x, em.y, glow, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 122, 61, 0.22)";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(em.x, em.y, 11, 0, Math.PI * 2);
+        ctx.fillStyle = "#ff7a3d";
+        ctx.fill();
+        ctx.strokeStyle = "#fde68a";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Tiny heat bar under ember
+        const hp = clamp((em.heat ?? 100) / 100, 0, 1);
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        ctx.fillRect(em.x - 14, em.y + 16, 28, 4);
+        ctx.fillStyle = "#fb923c";
+        ctx.fillRect(em.x - 14, em.y + 16, 28 * hp, 4);
+      }
+
+      // 9. Thermopile nodes with meters
+      for (const tp of s.thermopiles) {
+        this._drawNode(ctx, tp.hotNode, tp.hotCharged, "#ff7a3d", true);
+        this._drawNode(ctx, tp.coldNode, tp.coldCharged, "#38bdf8", false);
+      }
+
+      // 10. Spinning eddies
       for (const ed of s.eddies) {
         ctx.save();
         ctx.translate(ed.x, ed.y);
-        ctx.rotate(s.cycleTime * 2.5);
+        ctx.rotate(t * 2.8);
         ctx.beginPath();
         ctx.arc(0, 0, ed.radius, 0, Math.PI * 2);
         ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
-        ctx.setLineDash([8, 6]);
-        ctx.lineWidth = 2.5;
+        ctx.setLineDash([10, 6]);
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.rotate(-t * 5.2);
+        ctx.beginPath();
+        ctx.arc(0, 0, ed.radius * 0.58, 0, Math.PI * 1.4);
+        ctx.strokeStyle = "rgba(45, 212, 191, 0.78)";
+        ctx.setLineDash([]);
+        ctx.lineWidth = 2.2;
         ctx.stroke();
         ctx.restore();
       }
 
-      // Player
+      // 11. Player drone
       const p = s.player;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      // Outer heat ring
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = p.invuln > 0 ? "#fda4af" : "#ffffff";
+      ctx.arc(0, 0, p.r + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (p.rigHeat / 100));
+      ctx.strokeStyle = p.rigHeat > 35 ? "#f59e0b" : "#fb7185";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Drone hull
+      ctx.beginPath();
+      ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.invuln > 0 ? "#fda4af" : "#e8f4f8";
       ctx.fill();
       ctx.strokeStyle = isExp ? "#f59e0b" : "#38bdf8";
       ctx.lineWidth = 3;
       ctx.stroke();
+
+      // Inner core
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = isExp ? "#ff7a3d" : "#2dd4bf";
+      ctx.fill();
+      ctx.restore();
 
       // Phase 10: Click ripples
       for (const rp of this.ripples) {
