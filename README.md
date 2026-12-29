@@ -22,3 +22,8 @@ A 2D cyber-ocean thermal logic puzzle game built with vanilla HTML, CSS, Canvas,
 - `src/levels.js` — Playable 960×600 level definitions (`window.Halcyon.LEVEL_DATA`)
 - `src/game.js` — `ThermopileGame` loop, collision helpers, player actions, rules, VFX, and canvas renderer
 - `src/main.js` — Connects UI, `localStorage` persistence (cleared levels & best times), and `ThermopileGame`
+
+## Level Progression
+1. **Sheltered Cove Tidepools** (Easy) — 2 embers, 1 thermopile, 1 door (2 surges), no eddies
+2. **Moon Tide Surge** (Easy+) — 95s timer, 4 embers, 2 thermopiles, 2 ordered doors, 3 patrolling eddies
+3–10. **Amber Vent Channel** through **Halcyon Thermopile Core** — progressive catalog unlocked sequentially as each prior level is cleared.
