@@ -35,6 +35,13 @@
       return this.muted;
     }
 
+    dispose() {
+      if (this.ctx && typeof this.ctx.close === "function") {
+        this.ctx.close().catch(() => {});
+      }
+      this.ctx = null;
+    }
+
     playTone({
       freq = 440,
       endFreq = null,
