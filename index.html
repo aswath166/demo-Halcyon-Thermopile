@@ -278,9 +278,14 @@
           </div>
         </div>
 
-        <div class="hud-chip" aria-label="Rig heat percentage">
-          <span class="hud-label">Rig Heat</span>
-          <span class="hud-val" id="hud-rig-heat">68%</span>
+        <div class="hud-chip heat-chip" aria-label="Rig heat percentage">
+          <div class="phase-head">
+            <span class="hud-label">Rig Heat</span>
+            <span class="hud-val" id="hud-rig-heat">68%</span>
+          </div>
+          <div class="temp-track" role="progressbar" aria-label="Rig temperature level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="68" id="hud-heat-bar-wrap">
+            <div class="temp-fill" id="hud-heat-fill" style="width: 68%;"></div>
+          </div>
         </div>
 
         <div class="hud-chip" aria-label="Doors powered">

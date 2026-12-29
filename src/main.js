@@ -191,7 +191,17 @@
       phaseFill.classList.toggle("contraction", !isExp);
       document.getElementById("hud-phase-bar-wrap").setAttribute("aria-valuenow", String(pct));
 
-      document.getElementById("hud-rig-heat").textContent = `${Math.round(snap.rigHeat)}%`;
+      const heatPct = Math.round(snap.rigHeat);
+      document.getElementById("hud-rig-heat").textContent = `${heatPct}%`;
+      const heatFill = document.getElementById("hud-heat-fill");
+      if (heatFill) {
+        heatFill.style.width = `${heatPct}%`;
+        heatFill.classList.toggle("temp-cold", heatPct < 35);
+        heatFill.classList.toggle("temp-warm", heatPct >= 35 && heatPct < 70);
+        heatFill.classList.toggle("temp-hot", heatPct >= 70);
+      }
+      const heatWrap = document.getElementById("hud-heat-bar-wrap");
+      if (heatWrap) heatWrap.setAttribute("aria-valuenow", String(heatPct));
       document.getElementById("hud-doors").textContent = `${snap.doorsOpen} / ${snap.doorsTotal}`;
       document.getElementById("hud-timer").textContent = formatTimer(snap.timeLeft);
     }
